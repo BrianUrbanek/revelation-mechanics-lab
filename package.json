@@ -1,0 +1,15 @@
+{
+  "name": "revelation-mechanics-lab",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Local-first experimental rules and card design lab for Revelation",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "serve": "python3 -m http.server 4173",
+    "dev": "npm run build && npm run serve"
+  },
+  "engines": { "node": ">=20" },
+  "devDependencies": { "typescript": "^5.8.3" }
+}
