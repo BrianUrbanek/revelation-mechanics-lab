@@ -6,7 +6,7 @@ export function validateWorkspace(data:unknown):{ok:boolean;errors:string[];work
   const err=(path:string,msg:string)=>e.push(`${path}: ${msg}`);
   if(typeof data!=='object'||data===null||Array.isArray(data))return {ok:false,errors:['Root: expected workspace object']};
   const w=data as Partial<Workspace>;
-  if(w.format!=='revelation-mechanics-lab'||w.schemaVersion!==1||w.ruleset!=='baseline-v0')err('root','unsupported format, schema version, or ruleset');
+  if(w.format!=='revelation-mechanics-lab'||w.schemaVersion!==2||w.ruleset!=='tabletop-v0.2')err('root','unsupported format, schema version, or ruleset');
   if(!Array.isArray(w.aspects)||w.aspects.length===0)err('aspects','expected nonempty array');
   const aspects=new Set<string>();for(const [i,a] of (w.aspects??[]).entries()){
     if(!isString(a?.id))err(`aspects[${i}].id`,'required');else if(aspects.has(a.id))err(`aspects[${i}].id`,'duplicate');else aspects.add(a.id);
@@ -75,14 +75,22 @@ export function validateWorkspace(data:unknown):{ok:boolean;errors:string[];work
     const p=`cards[${i}]`;
     if(!isString(c.id)||ids.has(c.id))err(`${p}.id`,'missing or duplicate');else ids.add(c.id);
     if(!isString(c.name))err(`${p}.name`,'required');
-    if(c.kind==='approach_action'){
-      if(!c.approach||c.tactic)err(p,'Approach/Action must have approach face and no tactic face');
+    if(c.kind==='approach_operation'||c.kind==='approach_action'){
+      if(!c.approach||c.tactic)err(p,'Approach card must have approach face and no tactic face');
       else {pool(c.approach.dice,`${p}.approach.dice`);grants(c.approach.aspectGrants,`${p}.approach.aspectGrants`)}
     }else if(c.kind==='tactic_action'){
       if(!c.tactic||c.approach)err(p,'Tactic/Action must have tactic face and no approach face');
       else {cond(c.tactic.condition,`${p}.tactic.condition`);pool(c.tactic.addDice,`${p}.tactic.addDice`)}
     }else err(`${p}.kind`,'unknown card kind');
-    if(!c.action){err(`${p}.action`,'required');continue;}
+    if(c.kind==='approach_operation'){
+      if(c.action)err(p,'Approach/Operation should not have an Action face');
+      const op=c.operation;
+      if(!op||!['reroll','recolor_reroll'].includes(op.kind)||!isString(op.description)||!int(op.usesPerTurn)||op.usesPerTurn<1||op.usesPerTurn>10)err(`${p}.operation`,'invalid Operation');
+      if(op?.kind==='recolor_reroll'&&(!op.toColor||!COLORS.includes(op.toColor)))err(`${p}.operation.toColor`,'invalid output die color');
+      if(op?.accepts?.colors&&!op.accepts.colors.every(color=>COLORS.includes(color)))err(`${p}.operation.accepts.colors`,'unknown color');
+      if(op?.accepts?.outcomes&&!['any','failure','success'].includes(op.accepts.outcomes))err(`${p}.operation.accepts.outcomes`,'invalid outcome filter');
+    }else if(c.operation)err(`${p}.operation`,'Operations belong on Approach/Operation cards');
+    if(!c.action){if(c.kind!=='approach_operation')err(`${p}.action`,'required');continue;}
     const a=c.action;
     if(!int(a.cost?.successes)||a.cost.successes<0)err(`${p}.action.cost`,'invalid cost');
     if(a.cost?.color!==undefined&&!COLORS.includes(a.cost.color))err(`${p}.action.cost.color`,'unknown color');
@@ -94,7 +102,7 @@ export function validateWorkspace(data:unknown):{ok:boolean;errors:string[];work
   if(!Array.isArray(w.loadout)||w.loadout.length<2)err('loadout','expected loadout array');
   else {if(w.loadout.length>8)err('loadout','exceeds provisional 8-card hand limit');
     for(const id of w.loadout)if(!ids.has(id))err('loadout',`unknown card '${id}'`);
-    if(!w.loadout.some(id=>w.cards?.find(c=>c.id===id)?.kind==='approach_action'))err('loadout','requires an Approach');
+    if(!w.loadout.some(id=>w.cards?.find(c=>c.id===id)?.kind?.startsWith('approach_')))err('loadout','requires an Approach');
     if(new Set(w.loadout).size!==w.loadout.length)err('loadout','duplicate card IDs (V0 supports single copy)');
   }
   return e.length?{ok:false,errors:e}:{ok:true,errors:[],workspace:structuredClone(w as Workspace)};

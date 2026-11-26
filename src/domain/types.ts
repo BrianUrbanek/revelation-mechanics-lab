@@ -34,12 +34,17 @@ export type Action = {
   bonus?:{threshold:Threshold; description:string; effects:Effect[]};
   lifecycle:'discard_on_use'|'retained_reusable'|'retained_once_per_turn';
 };
+export type Operation = {
+  kind:'reroll'|'recolor_reroll'; description:string; usesPerTurn:number;
+  accepts?:{colors?:DieColor[]; outcomes?:'any'|'failure'|'success'};
+  toColor?:DieColor;
+};
 export type CardDefinition = {
   id:string; name:string; provenance:'bespoke'|'shared';
-  kind:'approach_action'|'tactic_action';
+  kind:'approach_operation'|'approach_action'|'tactic_action';
   approach?: {dice:DicePool; aspectGrants:AspectGrant[]};
   tactic?: {condition:Condition; addDice:DicePool};
-  action:Action;
+  operation?:Operation; action?:Action;
 };
 export type InnateTier = {id:string; name:string; threshold:Threshold; description:string; effects:Effect[]};
 export type IdentityDefinition = {id:string; name:string; description:string; nativeGrants:AspectGrant[]; diceListeners: Partial<Record<DieColor,DiceListener[]>>; innateTiers:InnateTier[]};
@@ -52,7 +57,7 @@ export type WorldCardDefinition = {
 };
 export type EncounterDefinition = {id:string; name:string; description:string; playerHp:number; enemies:ActorDefinition[]; worldCards:WorldCardDefinition[]};
 export type Workspace = {
-  format:'revelation-mechanics-lab'; schemaVersion:1; ruleset:'baseline-v0';
+  format:'revelation-mechanics-lab'; schemaVersion:2; ruleset:'tabletop-v0.2';
   cards:CardDefinition[]; aspects:{id:string; name:string; note:string}[];
   identity:IdentityDefinition; encounter:EncounterDefinition;
   loadout:string[];
@@ -72,7 +77,7 @@ export type GameState = {
   selectedApproachId:string|null; cards:CardInstance[]; dice:Die[]; tactics:TacticResult[];
   aspectsFromEffects:AspectContribution[]; actors:ActorInstance[]; world:WorldCardInstance[];
   player:{hp:number;maxHp:number;defense:number;clues:number};
-  activatedInnates:string[]; actionsPlayed:number; rerollsUsed:number;
+  activatedInnates:string[]; actionsPlayed:number; operationsUsed:Record<string,number>;
   events:Event[];
 };
 export type Command =
@@ -81,8 +86,8 @@ export type Command =
   | {type:'ROLL_POOL'}
   | {type:'PLAY_ACTION';cardId:string; targetId:string|null; paymentIds:string[]}
   | {type:'ACTIVATE_INNATE';tierId:string;targetId:string|null}
-  | {type:'REROLL_DIE';dieId:string}
+  | {type:'USE_OPERATION';cardId:string;dieId:string}
   | {type:'END_TURN'}
   | {type:'REFRESH'};
 export type Transition = {ok:true;state:GameState}|{ok:false;error:string};
-export type ReplayBundle = {format:'revelation-mechanics-lab-replay';schemaVersion:1;engineVersion:'baseline-v0.1';seed:number; workspace:Workspace;contentFingerprint:string;startingStateHash:string;commands:Command[];checkpoints:string[]};
+export type ReplayBundle = {format:'revelation-mechanics-lab-replay';schemaVersion:2;engineVersion:'tabletop-v0.2';seed:number; workspace:Workspace;contentFingerprint:string;startingStateHash:string;commands:Command[];checkpoints:string[]};

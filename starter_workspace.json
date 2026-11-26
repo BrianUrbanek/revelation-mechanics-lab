@@ -1,7 +1,7 @@
 {
   "format": "revelation-mechanics-lab",
-  "schemaVersion": 1,
-  "ruleset": "baseline-v0",
+  "schemaVersion": 2,
+  "ruleset": "tabletop-v0.2",
   "aspects": [
     {
       "id": "wrath",
@@ -211,7 +211,7 @@
     {
       "id": "aggressive",
       "name": "Aggressive",
-      "kind": "approach_action",
+      "kind": "approach_operation",
       "provenance": "bespoke",
       "approach": {
         "dice": {
@@ -225,28 +225,22 @@
           }
         ]
       },
-      "action": {
-        "description": "Suppressing Burst · Deal 2 damage.",
-        "cost": {
-          "successes": 2
-        },
-        "target": "enemy",
-        "tags": [
-          "attack"
-        ],
-        "effects": [
-          {
-            "op": "damage_enemy",
-            "amount": 2
-          }
-        ],
-        "lifecycle": "discard_on_use"
+      "operation": {
+        "kind": "reroll",
+        "description": "Blood Rush · Reroll a failed Red die.",
+        "usesPerTurn": 1,
+        "accepts": {
+          "colors": [
+            "red"
+          ],
+          "outcomes": "failure"
+        }
       }
     },
     {
       "id": "cautious",
       "name": "Cautious",
-      "kind": "approach_action",
+      "kind": "approach_operation",
       "provenance": "bespoke",
       "approach": {
         "dice": {
@@ -261,29 +255,16 @@
           }
         ]
       },
-      "action": {
-        "description": "Search the scene. Recover 1 clue from Fragile Testimony.",
-        "cost": {
-          "successes": 1
-        },
-        "target": "world",
-        "tags": [
-          "investigation"
-        ],
-        "effects": [
-          {
-            "op": "collect_clues",
-            "amount": 1,
-            "worldId": "evidence"
-          }
-        ],
-        "lifecycle": "discard_on_use"
+      "operation": {
+        "kind": "reroll",
+        "description": "Reassess · Reroll any one die.",
+        "usesPerTurn": 1
       }
     },
     {
       "id": "guarded",
       "name": "Guarded",
-      "kind": "approach_action",
+      "kind": "approach_operation",
       "provenance": "bespoke",
       "approach": {
         "dice": {
@@ -297,28 +278,22 @@
           }
         ]
       },
-      "action": {
-        "description": "Prepare. Gain 3 defense.",
-        "cost": {
-          "successes": 1
+      "operation": {
+        "kind": "recolor_reroll",
+        "description": "Steady Breath · Turn a Basic die into a Green die and reroll.",
+        "usesPerTurn": 1,
+        "accepts": {
+          "colors": [
+            "basic"
+          ]
         },
-        "target": "self",
-        "tags": [
-          "defense"
-        ],
-        "effects": [
-          {
-            "op": "grant_defense",
-            "amount": 3
-          }
-        ],
-        "lifecycle": "discard_on_use"
+        "toColor": "green"
       }
     },
     {
       "id": "methodical",
       "name": "Methodical",
-      "kind": "approach_action",
+      "kind": "approach_operation",
       "provenance": "bespoke",
       "approach": {
         "dice": {
@@ -334,23 +309,11 @@
           }
         ]
       },
-      "action": {
-        "description": "Disrupt preparations. Delay Cracking Seal by 2 turns.",
-        "cost": {
-          "successes": 2
-        },
-        "target": "world",
-        "tags": [
-          "ritual"
-        ],
-        "effects": [
-          {
-            "op": "delay_world_card",
-            "worldId": "ritual",
-            "amount": 2
-          }
-        ],
-        "lifecycle": "discard_on_use"
+      "operation": {
+        "kind": "recolor_reroll",
+        "description": "Transmute · Turn any die into Yellow and reroll.",
+        "usesPerTurn": 1,
+        "toColor": "yellow"
       }
     },
     {

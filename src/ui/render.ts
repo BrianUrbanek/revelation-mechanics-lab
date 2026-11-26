@@ -1,122 +1,146 @@
-import type {CardDefinition,Die,GameState,Workspace,Condition} from '../domain/types.js';
+import type {CardDefinition,Condition,Die,GameState,Workspace,Action} from '../domain/types.js';
 import {successValue,availableSuccesses} from '../engine/rules/dice.js';
 import {contributions,totals,matchesThreshold,thresholdShortfall} from '../engine/rules/aspects.js';
 import {recommendedPayment} from '../engine/reducer.js';
+import {operationError} from '../engine/rules/operations.js';
+
 export const esc=(v:unknown):string=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]??c));
 export const diceStr=(pool:Record<string,number>|undefined):string=>Object.entries(pool??{}).filter(([,n])=>n>0).map(([c,n])=>`${n} ${c}`).join(' · ')||'No dice';
 export const grantsStr=(gs:{aspectId:string;amount:number}[]|undefined):string=>(gs??[]).map(g=>`+${g.amount} ${g.aspectId}`).join(' · ')||'No guaranteed Aspects';
 export function condStr(c:Condition):string{
   switch(c.kind){case 'always':return 'Always';case 'enemy_count_at_least':return `At least ${c.count} enemies`;case 'approach_grants_aspect':return `Approach grants ≥${c.amount} ${c.aspectId}`;case 'world_card_present':return `${c.worldId} present`;case 'world_counter_at_least':return `${c.worldId}: ≥${c.amount} ${c.counter}`;case 'all':return c.conditions.map(condStr).join(' AND ');case 'any':return c.conditions.map(condStr).join(' OR ');case 'not':return `NOT (${condStr(c.condition)})`}
 }
-const colorDot=(c:string)=>`<span class="color-dot ${esc(c)}"></span>`;
-const label=(c:string)=>c[0]?.toUpperCase()+c.slice(1);
-function dieView(d:Die,selected:Set<string>,actions:boolean):string{
-  const val=d.value===null?'?':String(d.value);
-  return `<button class="die ${esc(d.color)} ${d.zone==='Pool'?'selectable':''} ${selected.has(d.id)?'selected':''} ${d.zone==='Spent'?'spent':''}" data-die="${esc(d.id)}" ${!actions||d.zone!=='Pool'?'disabled':''} title="${esc(`${d.id}: ${d.source}. ${d.zone}. Lineage ${d.lineage.join(' → ')||'original'}`)}">
-     <span class="die-id">${esc(d.id)}</span><strong>${val}</strong><span class="die-success">${d.value===null?'—':successValue(d.value)+' ✦'}</span></button>`;
+const label=(text:string):string=>text[0]?.toUpperCase()+text.slice(1);
+const portrait=(id:string):string=>`./assets/portraits/${id==='hound'?'ash-hound':id==='cultist'?'cultist':'mara'}.svg`;
+function dieView(d:Die,selected:Set<string>,active:boolean,compact=false):string{
+  const valid=active&&d.zone==='Pool';
+  return `<button type="button" class="physical-die ${esc(d.color)} ${selected.has(d.id)?'is-staged':''} ${d.zone!=='Pool'?'is-spent':''} ${compact?'compact':''}"
+    data-die="${esc(d.id)}" data-draggable-die="${esc(d.id)}" ${valid?'':'disabled'}
+    aria-label="${esc(`${d.color} die ${d.value??'unrolled'}, ${successValue(d.value)} successes, ${d.source}`)}"
+    title="${esc(`${d.id} · ${d.source} · ${d.zone} · ${d.lineage.join(' → ')||'original'}`)}">
+    <span class="die-number">${d.value===null?'?':d.value}</span><span class="die-pips">${d.value===null?'—':`${successValue(d.value)} ✦`}</span>
+    <span class="die-id">${esc(d.id)}</span></button>`;
 }
-function approachCard(c:CardDefinition,s:GameState,selectedCard:string|null):string{
-  const isChosen=s.selectedApproachId===c.id;
-  const available=s.cards.find(x=>x.id===c.id)?.zone==='available';
+function enemyPortrait(s:GameState,target:string|null):string{
+  return s.actors.map(a=>{
+    const dead=a.hpCurrent<=0;
+    return `<button type="button" class="battle-actor foe ${dead?'fallen':''} ${target===a.id?'targeted':''}" data-target="${esc(a.id)}" ${dead?'disabled':''} title="Target ${esc(a.name)}">
+      <div class="actor-image"><img src="${portrait(a.id)}" alt="${esc(a.name)} portrait" loading="eager"/></div>
+      <div class="actor-name">${esc(a.name)}</div><div class="actor-meters"><span>${a.hpCurrent}/${a.hp} HP</span><span>⚔ ${a.intentDamage}</span></div>
+      <div class="meter"><i style="width:${100*a.hpCurrent/a.hp}%"></i></div>${a.tags.includes('suppressed')?'<small class="actor-status">SUPPRESSED</small>':''}
+    </button>`;
+  }).join('');
+}
+function worldCard(s:GameState,target:string|null):string{
+  return s.world.map(w=>`<button type="button" class="battle-world ${target===w.id?'targeted':''} ${w.expired?'resolved':''}" data-target="${esc(w.id)}" ${w.expired?'disabled':''}>
+      <img src="./assets/portraits/${w.id==='evidence'?'evidence':'ritual'}.svg" alt=""/>
+      <span class="world-info"><small>${esc(w.owner.toUpperCase())} · ${w.expired?'RESOLVED':w.timerCurrent!==null?`⏳ ${w.timerCurrent} turns`:'IN PLAY'}</small><strong>${esc(w.name)}</strong>
+      <span class="world-counters">${Object.entries(w.countersCurrent).map(([k,v])=>`${esc(label(k))}: <b>${v}</b>`).join(' · ')}</span></span></button>`).join('');
+}
+function aspectRibbon(s:GameState,w:Workspace):string{
+  const list=contributions(s,w),values=totals(list);
+  return `<div class="ribbon-title"><span>✧ ASPECTS</span><small>Guaranteed + rolled contributions · ${list.length} sources</small></div>
+    <div class="aspect-ribbon">${w.aspects.map(a=>`<div class="aspect-chip ${(values[a.id]??0)>0?'lit':''}" title="${esc(a.note)}"><i>${esc(a.name[0]??'?')}</i><span>${esc(a.name)}</span><b>${values[a.id]??0}</b></div>`).join('')}</div>`;
+}
+function approachCard(c:CardDefinition,s:GameState,dice:Die[],selectedDice:Set<string>):string{
+  const chosen=s.selectedApproachId===c.id;
   const ready=s.phase==='ready';
-  const preview=ready&&c.kind==='approach_action';
-  const tacticPreview=ready&&c.kind==='tactic_action';
-  const tag=preview?'APPROACH':tacticPreview?'TACTIC':isChosen?'COMMITTED':c.kind==='approach_action'?'ACTION · APPROACH':'ACTION · TACTIC';
-  const face=preview?`<div class="pool-display">${esc(diceStr(c.approach?.dice))}</div><div class="card-aspects">${esc(grantsStr(c.approach?.aspectGrants))}</div><div class="card-flip">↔ ${esc(c.action.description)}</div>`:
-   tacticPreview?`<div class="card-copy">${esc(condStr(c.tactic!.condition))}</div><div class="card-aspects">Adds ${esc(diceStr(c.tactic?.addDice))}</div><div class="card-flip">↔ ${esc(c.action.description)}</div>`:
-   `<div class="card-copy">${esc(c.action.description)}</div><div class="card-bottom"><span>✦ ${c.action.cost.successes} success${c.action.cost.successes===1?'':'es'}${c.action.cost.color?' + '+esc(c.action.cost.color):''}</span><span>${esc(c.action.target.toUpperCase())}</span></div>`;
-  const disabled=!available||isChosen||((s.phase!=='ready')&&s.phase!=='actions');
-  const btn=preview?`<button class="card-cta" data-choose="${esc(c.id)}" ${!available?'disabled':''}>Choose approach</button>`:
-    tacticPreview?`<button class="card-cta" disabled>Conditional Tactic</button>`:
-    `<button class="card-cta" data-card="${esc(c.id)}" ${disabled?'disabled':''}>${selectedCard===c.id?'Selected':'Prepare action'}</button>`;
-  return `<article class="game-card ${c.kind==='approach_action'?'approach-card':'tactic-card'} ${isChosen?'committed':''} ${!available?'unavailable':''}" data-inspect="${esc(c.id)}">
-    <div class="card-kicker"><span>${esc(tag)}</span><span>${c.provenance==='bespoke'?'✧ NATIVE':'◇ SHARED'}</span></div>
-    <div class="card-art"><span class="sigil">${c.kind==='approach_action'?'✦':'✧'}</span></div>
-    <h4>${esc(c.name)}</h4>${face}
-    ${!available?'<div class="card-note">DISCARDED</div>':isChosen?'<div class="card-note">LOCKED AS APPROACH</div>':''}
-    ${btn}
+  const available=s.cards.find(x=>x.id===c.id)?.zone==='available';
+  const operation=c.operation;
+  const used=s.operationsUsed[c.id]??0;
+  const canDrop=s.phase==='actions'&&!chosen&&!!operation&&!!available&&used<operation.usesPerTurn;
+  const eligible=dice.find(d=>selectedDice.has(d.id)&&operationError(s,c,d)===null);
+  const face=ready?`<div class="approach-face"><span class="face-kicker">APPROACH</span><h4>${esc(c.name)}</h4><div class="dice-recipe">${esc(diceStr(c.approach?.dice))}</div><div class="aspect-grants">${esc(grantsStr(c.approach?.aspectGrants))}</div></div>`:
+    chosen?`<div class="locked-face"><span class="face-kicker">YOUR APPROACH</span><h4>${esc(c.name)}</h4><div class="approach-selected-grants">${esc(diceStr(c.approach?.dice))}<br/>${esc(grantsStr(c.approach?.aspectGrants))}</div><span class="locked-label">OPERATION UNAVAILABLE</span></div>`:
+    operation?`<div class="operation-face"><span class="face-kicker">↻ OPERATION · ${used}/${operation.usesPerTurn} USED</span><h4>${esc(c.name)}</h4><div class="operation-symbol">◈</div><p>${esc(operation.description)}</p><small>${operation.accepts?.colors?.length?`ACCEPTS ${operation.accepts.colors.join(', ').toUpperCase()}`:'ANY COLOR'}${operation.accepts?.outcomes&&operation.accepts.outcomes!=='any'?` · ${operation.accepts.outcomes.toUpperCase()}`:''}</small></div>`:
+    `<div class="action-face"><span class="face-kicker">ACTION · EXCEPTION</span><h4>${esc(c.name)}</h4><p>${esc(c.action?.description)}</p></div>`;
+  let affordance='';
+  if(ready)affordance=`<button type="button" class="face-button" data-choose="${esc(c.id)}" ${!available?'disabled':''}>Choose Approach</button>`;
+  else if(chosen)affordance='<div class="face-lock">COMMITTED</div>';
+  else if(operation)affordance=`<div class="operation-drop ${canDrop?'drop-target':''}" data-drop-operation="${esc(c.id)}"><small>${canDrop?'DROP A DIE HERE':used>=operation.usesPerTurn?'EXHAUSTED':'WAITING FOR ROLL'}</small><button type="button" data-operation="${esc(c.id)}" ${!canDrop||!eligible?'disabled':''}>Use selected die</button></div>`;
+  else if(c.action)affordance=`<button type="button" class="face-button" data-card="${esc(c.id)}" ${s.phase!=='actions'?'disabled':''}>Prepare Action</button>`;
+  return `<article class="hand-card approach-hand ${chosen?'is-locked':''} ${!available?'unavailable':''} ${canDrop?'drop-target':''}" ${canDrop?`data-drop-operation="${esc(c.id)}"`:''}>${face}${affordance}</article>`;
+}
+function tacticCard(c:CardDefinition,s:GameState,selected:string|null,staged:Die[]):string{
+  const ready=s.phase==='ready';const resolution=s.tactics.find(t=>t.cardId===c.id);
+  const inst=s.cards.find(x=>x.id===c.id);
+  const active=inst?.zone==='available'&&s.phase==='actions';
+  const selectedCard=selected===c.id;
+  return `<article class="hand-card tactic-hand ${inst?.zone!=='available'?'unavailable':''} ${selectedCard?'prepared':''} ${active?'drop-target':''}" ${active?`data-drop-action="${esc(c.id)}"`:''}>
+    ${ready?`<span class="face-kicker">TACTIC · PRE-ROLL</span><h4>${esc(c.name)}</h4><p>${esc(condStr(c.tactic!.condition))}</p><div class="tactic-dice">+ ${esc(diceStr(c.tactic?.addDice))}</div><div class="face-lock">FLIPS INTO ACTION</div>`:
+      `<span class="face-kicker">ACTION · ${resolution?.passed?'TACTIC ACTIVATED':resolution?'TACTIC MISSED':'SHARED'}</span><h4>${esc(c.name)}</h4><p>${esc(c.action?.description)}</p>
+      <div class="action-card-cost">${c.action?.cost.successes??0} ✦ · ${esc(c.action?.target.toUpperCase())}</div>
+      ${selectedCard&&staged.length?`<div class="staged-dice">${staged.map(d=>`<span>${esc(d.color)} ${d.value} <b>${successValue(d.value)}✦</b></span>`).join('')}</div>`:''}
+      <div class="face-drop ${active?'drop-target':''}" ${active?`data-drop-action="${esc(c.id)}"`:''}>${active?'DROP DIE TO STAGE PAYMENT':inst?.zone==='discard'?'DISCARDED':'WAITING'}</div>
+      <button type="button" class="face-button" data-card="${esc(c.id)}" ${!active?'disabled':''}>${selectedCard?'Prepared ✓':'Prepare Action'}</button>`}
   </article>`;
 }
-function tacticPreview(c:CardDefinition,s:GameState):string{
-  const exists=s.cards.find(x=>x.id===c.id)?.zone==='available';
-  const resolution=s.tactics.find(t=>t.cardId===c.id);
-  const clazz=resolution?(resolution.passed?'passed':'failed'):'pending';
-  return `<div class="tactic-row ${clazz}"><span class="tactic-mark">${resolution?(resolution.passed?'✓':'×'):'•'}</span>
-  <div><strong>${esc(c.name)}</strong><small>${esc(resolution?.explanation??condStr(c.tactic!.condition))}</small></div>
-  <span class="tactic-gain">${exists?esc(diceStr(c.tactic?.addDice)):'DISCARDED'}</span></div>`;
+function paymentPanel(s:GameState,w:Workspace,selectedId:string|null,selectedDice:Set<string>,targetId:string|null):string{
+  if(s.phase!=='actions')return `<div class="payment-empty"><strong>${s.phase==='ready'?'Declare your Approach':'Preparing dice...'}</strong><span>${s.phase==='ready'?'Choose a card below to roll its dice and activate matching Tactics.':'The dice are resolving.'}</span></div>`;
+  const c=w.cards.find(x=>x.id===selectedId&&x.action&&s.cards.some(z=>z.id===x.id&&z.zone==='available'));
+  if(!c||c.id===s.selectedApproachId||!c.action){
+    const die=s.dice.find(d=>selectedDice.has(d.id)&&d.zone==='Pool');
+    return `<div class="payment-empty"><strong>${die?`${esc(die.id)} · ${esc(die.color)} ${die.value} selected`:'Choose an Action, or use an Operation'}</strong><span>${die?'Now choose an unselected Approach’s Operation, or drag this die onto it.':'Drag dice onto an Action to stage payment, or onto an unselected Approach to use its Operation. Click dice and cards as a fallback.'}</span>${die?'<button class="quiet" data-clear-dice>Clear die</button>':''}</div>`;
+  }
+  const action=c.action;
+  const spent=Array.from(selectedDice).map(id=>s.dice.find(d=>d.id===id)).filter((d):d is Die=>!!d&&d.zone==='Pool');
+  const payment=spent.reduce((a,d)=>a+successValue(d.value),0);
+  const cost=action.cost.successes;
+  const pin=action.effects.find(e=>'worldId' in e&&typeof e.worldId==='string');
+  const options=action.target==='enemy'?s.actors.filter(a=>a.hpCurrent>0).map(a=>({id:a.id,label:a.name})):action.target==='world'?s.world.filter(a=>!a.expired&&(!pin||('worldId' in pin&&a.id===pin.worldId))).map(a=>({id:a.id,label:a.name})):[{id:'',label:'Self'}];
+  const colorOk=!action.cost.color||spent.some(d=>d.color===action.cost.color);
+  const valid=payment>=cost&&colorOk&&(action.target==='self'||options.some(o=>o.id===targetId));
+  const suggestion=recommendedPayment(s,w,c.id);
+  return `<div class="payment-live"><div class="payment-top"><div><small>PREPARED ACTION</small><strong>${esc(c.name)}</strong></div><button class="quiet" data-clear-card>× Clear</button></div>
+  <div class="payment-info"><span>${payment} / ${cost} successes staged</span><button class="quiet" data-auto-pay ${!suggestion?'disabled':''}>Auto-pay</button></div>
+  <div class="payment-slot drop-target" data-drop-action="${esc(c.id)}">${spent.length?spent.map(d=>`<button class="staged-die" type="button" data-unstage-die="${esc(d.id)}" title="Return ${esc(d.id)} to pool">${esc(d.color)} ${d.value}<span>×</span></button>`).join(''):'Drop dice here to stage payment'}</div>
+  ${action.target==='self'?'<div class="target-caption">Target: Self</div>':`<label class="target-caption">TARGET <select id="target-select">${options.map(o=>`<option value="${esc(o.id)}" ${o.id===targetId?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`}
+  <button class="primary execute-button" data-execute ${valid?'':'disabled'}>Resolve ${esc(c.name)} →</button></div>`;
 }
-function aspectPanel(s:GameState,w:Workspace):string{
-  const all=contributions(s,w);const values=totals(all);
-  return `<div class="panel-head"><div><p class="eyebrow">ENGINE</p><h3>Aspects</h3></div><span class="micro">${s.phase==='ready'?'Awaiting approach':'Active this turn'}</span></div>
-    <div class="aspect-grid">${w.aspects.map(a=>{
-       const contributionsFor=all.filter(g=>g.aspectId===a.id);
-       const amount=values[a.id]??0;
-       return `<div class="aspect-unit ${amount?'active':''}" title="${esc(a.note)}"><span class="aspect-icon">${esc(a.name[0]??'?')}</span><div><strong>${esc(a.name)}</strong><small>${contributionsFor.length} sources</small></div><b>${amount}</b></div>`;
-    }).join('')}</div>
-    <div class="subheading">Native thresholds <span class="micro">Once / turn</span></div>
-    ${w.identity.innateTiers.map(t=>{
-      const unlocked=matchesThreshold(t.threshold,values),used=s.activatedInnates.includes(t.id);
-      const needs=Object.entries(t.threshold).map(([id,n])=>`${n} ${id}`).join(' + ');
-      return `<div class="innate ${unlocked?'available':''}"><div><strong>${esc(t.name)}</strong><div class="micro">${esc(needs)}</div><p>${esc(t.description)}</p><div class="micro">${used?'Used this turn':unlocked?'Threshold reached':`Need ${esc(thresholdShortfall(t.threshold,values).join(', '))}`}</div></div><button data-innate="${esc(t.id)}" ${s.phase!=='actions'||!unlocked||used?'disabled':''}>${used?'Used':'Activate'}</button></div>`;
-    }).join('')}
-    <details class="source-details"><summary>Aspect sources & listeners (${all.length})</summary>
-    <div class="sources">${all.map(g=>`<div><span>${esc(g.aspectId)} +${g.amount}</span><small>${esc(g.source)} · ${esc(g.category)}</small></div>`).join('')||'<p class="empty">Choose an Approach to see contributions.</p>'}</div></details>`;
+function nativePowers(s:GameState,w:Workspace):string{
+  const values=totals(contributions(s,w));return `<div class="native-powers"><div class="ribbon-title"><span>✦ MORRIGAN · INNATE POWERS</span><small>Once each / turn</small></div><div class="power-row">${w.identity.innateTiers.map(t=>{
+    const ready=matchesThreshold(t.threshold,values),used=s.activatedInnates.includes(t.id);
+    return `<div class="native-power ${ready?'unlocked':''}"><strong>${esc(t.name)}</strong><small>${esc(Object.entries(t.threshold).map(([k,n])=>`${k} ${n}`).join(' + '))}</small><p>${esc(t.description)}</p><button data-innate="${esc(t.id)}" ${s.phase!=='actions'||used||!ready?'disabled':''}>${used?'USED':ready?'ACTIVATE':esc(thresholdShortfall(t.threshold,values).join(' · '))}</button></div>`;
+  }).join('')}</div></div>`;
 }
-function encounterPanel(s:GameState,w:Workspace):string{
-  return `<div class="panel-head"><div><p class="eyebrow">ENCOUNTER</p><h3>${esc(w.encounter.name)}</h3></div><span class="counter-pill">TURN ${s.turn}</span></div>
-  <p class="encounter-desc">${esc(w.encounter.description)}</p>
-  <div class="player-stats"><div><small>HEALTH</small><strong>${s.player.hp}<span> / ${s.player.maxHp}</span></strong></div><div><small>DEFENSE</small><strong>${s.player.defense}</strong></div><div><small>SECURED CLUES</small><strong>${s.player.clues}</strong></div></div>
-  <div class="subheading">Hostile actors <span class="micro">Visible intent</span></div>
-  <div class="enemy-list">${s.actors.map(a=>`<div class="enemy ${a.hpCurrent===0?'defeated':''}"><div class="enemy-icon">${a.tags.includes('beast')?'♞':'♟'}</div><div><strong>${esc(a.name)}</strong><small>${a.hpCurrent} / ${a.hp} HP${a.tags.includes('suppressed')?' · SUPPRESSED':''}</small><div class="hp-track"><i style="width:${a.hpCurrent/a.hp*100}%"></i></div></div><div class="intent">⚔ ${a.intentDamage}<small>next turn</small></div></div>`).join('')}</div>
-  <div class="subheading">World cards <span class="micro">Persistent state</span></div>
-  ${s.world.map(a=>`<div class="world-card ${a.expired?'expired':''}"><div class="world-label">${esc(a.owner)} <span>${a.expired?'RESOLVED':a.timerCurrent!==null?`⏳ ${a.timerCurrent} turns`:'ACTIVE'}</span></div><strong>${esc(a.name)}</strong><p>${esc(a.description)}</p><div class="world-counters">${Object.entries(a.countersCurrent).map(([k,v])=>`<span>${esc(k)} <b>${v}</b></span>`).join('')}</div></div>`).join('')}
-  <p class="rules-disclaimer">LAB COMBAT RULE: Simplified HP + defense, not Godot's wound/breach model.</p>`;
+function inspector(s:GameState,w:Workspace):string{
+  const list=contributions(s,w);
+  return `<details class="tabletop-inspector"><summary>⚙ Lab inspector · ${s.tactics.filter(t=>t.passed).length}/${s.tactics.length} Tactics triggered · ${s.events.length} events</summary>
+  <div class="inspector-columns"><section><h4>Pre-roll Tactics</h4>${w.cards.filter(c=>c.kind==='tactic_action'&&w.loadout.includes(c.id)).map(c=>{
+    const result=s.tactics.find(t=>t.cardId===c.id);return `<p><b>${esc(c.name)}</b><br/><span>${esc(result?`${result.passed?'✓':'×'} ${result.explanation}`:condStr(c.tactic!.condition))}</span></p>`;
+  }).join('')}</section><section><h4>Dice provenance</h4>${s.dice.map(d=>`<p><b>${esc(d.id)} · ${esc(d.color)} ${d.value??'?'}</b> <span>${esc(d.zone)} · ${esc(d.source)}</span></p>`).join('')||'<p>No dice yet.</p>'}</section>
+  <section><h4>Aspect sources</h4>${list.map(v=>`<p><b>${esc(v.aspectId)} +${v.amount}</b> <span>${esc(v.source)}</span></p>`).join('')||'<p>No active contributions yet.</p>'}</section>
+  <section><h4>Event log</h4>${s.events.slice(-20).reverse().map(v=>`<p><b>${esc(v.type)}</b> <span>${esc(v.message)}</span></p>`).join('')||'<p>Choose an Approach to begin.</p>'}</section></div></details>`;
 }
-function actionPanel(s:GameState,w:Workspace,cardId:string|null,selectedDice:Set<string>,target:string|null):string{
-  if(s.phase!=='actions')return `<div class="action-placeholder"><span>⌁</span><h3>Your next decision awaits</h3><p>Choose an Approach, resolve Tactics, and roll. The remaining cards will become Actions.</p></div>`;
-  const selected=w.cards.find(x=>x.id===cardId&&s.cards.find(ci=>ci.id===x.id)?.zone==='available');
-  if(!selected||selected.id===s.selectedApproachId)return `<div class="action-placeholder"><span>⌁</span><h3>Choose an Action</h3><p>Select a flipped card, choose target and dice, then resolve. You may also activate a native threshold or reroll once.</p></div>`;
-  const action=selected.action;
-  const pinnedWorld=action.effects.find(e=>'worldId' in e&&typeof e.worldId==='string');
-  const options=action.target==='enemy'?s.actors.filter(a=>a.hpCurrent>0).map(a=>({id:a.id,label:a.name})):action.target==='world'?s.world.filter(a=>!a.expired&&(!pinnedWorld||('worldId' in pinnedWorld&&a.id===pinnedWorld.worldId))).map(a=>({id:a.id,label:a.name})):[{id:'',label:'Self'}];
-  const needs=action.cost.successes;const pay=Array.from(selectedDice).reduce((a,id)=>a+successValue(s.dice.find(d=>d.id===id)?.value??null),0);
-  const suggested=recommendedPayment(s,w,selected.id);
-  return `<div class="panel-head"><div><p class="eyebrow">PREPARED ACTION</p><h3>${esc(selected.name)}</h3></div><button class="quiet" data-clear-card>Clear</button></div>
-  <p class="action-description">${esc(action.description)}</p><div class="action-sum"><span>Cost <b>${needs} successes</b></span><span>Selected <b class="${pay>=needs?'good':'warn'}">${pay}</b></span></div>
-  <label class="field-label">TARGET<select id="target-select">${options.map(o=>`<option value="${esc(o.id)}" ${target===o.id?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>
-  <div class="action-sum"><span class="micro">Click dice above to pick payment.</span><button class="quiet" data-auto-pay ${suggested?'':'disabled'}>Auto-select</button></div>
-  ${action.bonus?`<p class="bonus-line">BONUS: ${esc(action.bonus.description)} · ${esc(Object.entries(action.bonus.threshold).map(([a,n])=>`${n} ${a}`).join(' + '))}</p>`:''}
-  <button class="primary wide" data-execute ${pay>=needs&&options.length?'':'disabled'}>Resolve ${esc(selected.name)}</button>`;
-}
-function timeline(s:GameState):string{return `<div class="panel-head"><div><p class="eyebrow">AUDIT TRAIL</p><h3>Resolution log</h3></div><span class="micro">${s.events.length} events</span></div>
-  <div class="event-list">${[...s.events].reverse().slice(0,90).map(e=>`<div class="event"><span class="event-seq">${e.seq.toString().padStart(3,'0')}</span><div><small>${esc(e.type)} · T${e.turn}</small><p>${esc(e.message)}</p></div></div>`).join('')||'<p class="empty">Every dice roll, tactic evaluation, cost and world reaction will appear here.</p>'}</div>`;}
 export function renderLab(s:GameState,w:Workspace,args:{selectedCard:string|null;selectedDice:Set<string>;target:string|null}):string{
-  const available=w.cards.filter(c=>s.cards.find(ci=>ci.id===c.id)?.zone==='available');
-  const approaches=w.cards.filter(c=>c.kind==='approach_action'&&w.loadout.includes(c.id));
+  const ready=s.phase==='ready';
+  const approaches=w.cards.filter(c=>c.kind.startsWith('approach_')&&w.loadout.includes(c.id));
   const tactics=w.cards.filter(c=>c.kind==='tactic_action'&&w.loadout.includes(c.id));
-  const values=totals(contributions(s,w));
-  return `<div class="lab-grid"><section class="work-main">
-    <div class="phase-bar"><div><p class="eyebrow">TURN CONTROL / ${esc(s.phase.replaceAll('_',' '))}</p><h2>${s.phase==='ready'?'What is your approach?':s.phase==='pre_roll_committed'?'Commitment made':s.phase==='pool_ready'?'The dice are assembled':'Find the best line'}</h2></div>
-      <div class="phase-actions"><span class="seed-mark">SEED ${s.seed}</span>
-        ${s.phase==='pre_roll_committed'?'<button class="primary" data-resolve-tactics>Evaluate Tactics</button>':''}
-        ${s.phase==='pool_ready'?'<button class="primary" data-roll>Roll the pool</button>':''}
-        ${s.phase==='actions'?'<button class="primary" data-end-turn>End turn <span>→</span></button>':''}
-        ${['ready','actions'].includes(s.phase)?`<button class="secondary" data-refresh ${s.actionsPlayed>0?'disabled':''}>Refresh ↻</button>`:''}
-      </div>
-    </div>
-    <div class="section-heading"><span>01</span><div><h3>${s.phase==='ready'?'Choose one approach':'Approach & action faces'}</h3><p>${s.phase==='ready'?'Selecting a card commits its dice and locks its Action for the turn.':'Your chosen Approach is locked. Other cards are now Actions.'}</p></div></div>
-    <div class="cards-row">${approaches.map(c=>approachCard(c,s,args.selectedCard)).join('')}</div>
-    <div class="section-heading smaller"><span>02</span><div><h3>${s.phase==='ready'?'Available Tactics':'Shared action cards'}</h3><p>Each Tactic evaluates once, from facts known before rolling. No cascades.</p></div></div>
-    <div class="cards-row tactic-cards">${tactics.map(c=>approachCard(c,s,args.selectedCard)).join('')}</div>
-    <div class="dual-panels"><section class="panel"><div class="panel-head"><div><p class="eyebrow">PRE-ROLL INSPECTOR</p><h3>Tactic resolution</h3></div><span class="micro">${s.tactics.filter(t=>t.passed).length} / ${tactics.length} triggered</span></div>
-      ${tactics.map(c=>tacticPreview(c,s)).join('')}
-      <p class="rules-disclaimer">All conditions evaluated from the same snapshot. Generated dice are never inputs to other Tactics.</p></section>
-      <section class="panel"><div class="panel-head"><div><p class="eyebrow">RESOURCE POOL</p><h3>Dice & payment</h3></div><div class="pool-total">${s.dice.length} dice · ${availableSuccesses(s)} successes</div></div>
-        <div class="dice-row">${s.dice.map(d=>dieView(d,args.selectedDice,s.phase==='actions')).join('')||'<p class="empty">Select an Approach to assemble dice.</p>'}</div>
-        <div class="dice-tools"><div class="micro">${s.dice.length?s.dice.filter(d=>d.zone==='Pool').length+' dice available · '+s.dice.filter(d=>d.zone==='Spent').length+' spent':'The economy begins with your Approach.'}</div><button class="quiet" data-reroll ${s.phase!=='actions'||s.rerollsUsed>=1||args.selectedDice.size!==1?'disabled':''}>Reroll selected (1/turn)</button></div>
-        <details class="source-details"><summary>Why these dice?</summary><div class="sources">${s.dice.map(d=>`<div><span>${esc(d.id)} · ${colorDot(d.color)}${esc(label(d.color))} · ${esc(d.value??'?')}</span><small>${esc(d.source)} · ${esc(d.zone)}${d.lineage.length?` · from ${esc(d.lineage.join(' → '))}`:''}</small></div>`).join('')}</div></details>
-      </section></div>
-    <div class="dual-panels bottom"><section class="panel action-panel">${actionPanel(s,w,args.selectedCard,args.selectedDice,args.target)}</section><section class="panel log-panel">${timeline(s)}</section></div>
-  </section><aside class="work-sidebar"><section class="panel encounter-panel">${encounterPanel(s,w)}</section><section class="panel aspects-panel">${aspectPanel(s,w)}</section>
-  <div class="aside-note">EXPERIMENTAL RULESET · BASELINE V0<br/>All examples and Aspect names are provisional.</div></aside></div>`;
+  const availableDice=s.dice.filter(d=>d.zone==='Pool'&&(!args.selectedCard||!args.selectedDice.has(d.id)));
+  const staged=s.dice.filter(d=>args.selectedDice.has(d.id)&&d.zone==='Pool');
+  const spent=s.dice.filter(d=>d.zone==='Spent');
+  return `<div class="tabletop-layout"><div class="tabletop-phase"><div><p class="eyebrow">ENCOUNTER / TURN ${s.turn} / ${esc(s.phase.replaceAll('_',' '))}</p>
+    <h2>${ready?'Choose your approach':s.phase==='actions'?'Make your move':'Preparing your turn'}</h2><p>${ready?'Choose a style of play. Other Approaches become Operations; Tactics become Actions.':'Drag individual dice into Actions or Operations. Dice used for payment still count toward Aspects.'}</p></div>
+    <div class="turn-buttons"><button class="secondary" data-refresh ${!['ready','actions'].includes(s.phase)||s.actionsPlayed>0?'disabled':''}>Refresh</button>
+    ${s.phase==='pre_roll_committed'?'<button class="primary" data-resolve-tactics>Evaluate Tactics</button>':''}
+    ${s.phase==='pool_ready'?'<button class="primary" data-roll>Roll dice</button>':''}
+    ${s.phase==='actions'?'<button class="primary" data-end-turn>End Turn →</button>':''}</div></div>
+  <section class="tabletop-battlefield" aria-label="Encounter battlefield"><div class="battlefield-header"><div><span>LOCATION 01 / THE SILENT WAREHOUSE</span><h3>${esc(w.encounter.name)}</h3></div><span>⌖ STATIC BATTLEBOARD</span></div>
+    <div class="battle-line"><div class="party-column"><span class="battle-small-title">YOUR HOST</span><div class="battle-actor hero"><div class="actor-image"><img src="./assets/portraits/mara.svg" alt="Mara Kincaid — red-haired armed investigator"/></div>
+    <div class="actor-name">Mara Kincaid</div><div class="actor-meters"><span>♥ ${s.player.hp}/${s.player.maxHp}</span><span>◇ ${s.player.defense} DEF</span></div><div class="meter"><i style="width:${100*s.player.hp/s.player.maxHp}%"></i></div></div></div>
+    <div class="battle-center"><span class="versus-mark">✧</span><div class="battle-clue"><strong>${s.player.clues}</strong><span>CLUES SECURED</span></div><div class="center-caption">${esc(w.encounter.description)}</div></div>
+    <div class="foe-column"><span class="battle-small-title">THREATS · CLICK TO TARGET</span><div class="foe-row">${enemyPortrait(s,args.target)}</div></div></div>
+    <div class="world-lane"><div class="battle-small-title">WORLD CARDS · CLICK TO TARGET</div><div class="world-row">${worldCard(s,args.target)}</div></div>
+  </section>
+  <section class="tabletop-resource" aria-label="Resource pool"><div class="resource-left">${aspectRibbon(s,w)}${nativePowers(s,w)}</div>
+    <div class="resource-right"><div class="ribbon-title"><span>⬡ DICE POOL</span><small>${availableDice.length} available · ${availableSuccesses(s)} successes · ${spent.length} spent</small></div>
+    <div class="physical-dice-tray">${availableDice.length?availableDice.map(d=>dieView(d,args.selectedDice,s.phase==='actions')).join(''):`<span class="dice-placeholder">${ready?'Select an Approach to roll dice.':'No dice available. You may still use native powers.'}</span>`}</div>
+    ${spent.length?`<div class="spent-strip"><small>SPENT · still contributing Aspects</small>${spent.map(d=>dieView(d,args.selectedDice,false,true)).join('')}</div>`:''}
+    <p class="resource-hint">Drag a die onto an Operation or Action card. For keyboard use, select an Action and click dice. Click a staged die to return it to the pool.</p></div></section>
+  <section class="tabletop-dock" aria-label="Prepared Action">${paymentPanel(s,w,args.selectedCard,args.selectedDice,args.target)}</section>
+  <section class="tabletop-hand"><div class="hand-head"><div><p class="eyebrow">01 / NATIVE CARDS</p><h3>${ready?'Approach choices':'Unselected Approaches → Operations'}</h3></div><span>CHOOSE ONE · REPEAT FREELY</span></div>
+    <div class="approach-hand-row">${approaches.map(c=>approachCard(c,s,s.dice.filter(d=>d.zone==='Pool'),args.selectedDice)).join('')}</div>
+    <div class="hand-head second"><div><p class="eyebrow">02 / SHARED CARDS</p><h3>${ready?'Tactics waiting to trigger':'Tactics → Actions'}</h3></div><span>${s.tactics.filter(t=>t.passed).length} TACTICS TRIGGERED</span></div>
+    <div class="tactic-hand-row">${tactics.map(c=>tacticCard(c,s,args.selectedCard,args.selectedCard===c.id?staged:[])).join('')}</div></section>
+    ${inspector(s,w)}<p class="tabletop-disclaimer">EXPERIMENTAL PROTOTYPE · Static placeholder portraits · HP/defense simplification, not Godot wound/breach combat · All Aspect names provisional.</p></div>`;
 }

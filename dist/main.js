@@ -14,7 +14,7 @@ let selectedDice = new Set();
 let targetId = null;
 function getCard(id) { return session.workspace.cards.find(c => c.id === id); }
 function defaultTarget(c) {
-    if (c.action.target === 'self')
+    if (!c.action || c.action.target === 'self')
         return null;
     if (c.action.target === 'enemy')
         return session.state.actors.find(a => a.hpCurrent > 0)?.id ?? null;
@@ -44,16 +44,16 @@ function frame(content) {
     return `<header class="site-header"><div class="site-brand"><div class="brand-mark">R<span>✧</span></div><div><p class="eyebrow">REVELATION / EXPERIMENTAL</p><strong>MECHANICS LAB</strong></div></div>
     <nav><button data-view="lab" class="nav-link ${view === 'lab' ? 'active' : ''}">Workbench</button><button data-view="editor" class="nav-link ${view === 'editor' ? 'active' : ''}">Card authoring</button><button data-view="about" class="nav-link ${view === 'about' ? 'active' : ''}">Notes & scope</button></nav>
     <div class="header-actions"><button class="quiet" data-verify title="Replay all commands against the same seed and definitions">✓ Verify replay</button><button class="quiet" data-export>↓ Export replay</button><button class="quiet" data-import>↑ Import</button><input id="import-input" type="file" accept=".json,application/json" hidden/></div>
-  </header><div class="app-content"><div class="project-strip"><div><span class="status-dot"></span><span>BASELINE / V0.1</span><span class="strip-divider">·</span><span>LOCAL-FIRST DESIGN EXPERIMENT</span></div>
+  </header><div class="app-content"><div class="project-strip"><div><span class="status-dot"></span><span>TABLETOP / V0.2</span><span class="strip-divider">·</span><span>LOCAL-FIRST DESIGN EXPERIMENT</span></div>
    <div class="strip-actions"><label class="seed-entry">SEED <input id="seed-input" type="number" min="1" value="${session.seed}"/></label><button class="quiet" data-restart>↻ Restart</button></div></div>
    ${session.notice ? `<div class="notice"><span>✳</span><div>${esc(session.notice)}</div><button data-dismiss aria-label="Dismiss">×</button></div>` : ''}
    ${content}
    <footer>REVELATION MECHANICS LAB · EARLY DESIGN INSTRUMENT · <span>NOT THE GODOT RUNTIME</span></footer></div>`;
 }
 function about() {
-    return `<div class="about-page"><p class="eyebrow">PROJECT INTENT / V0.1</p><h2>Make the interesting decisions inexpensive to discover.</h2>
+    return `<div class="about-page"><p class="eyebrow">PROJECT INTENT / V0.2</p><h2>Make the interesting decisions inexpensive to discover.</h2>
    <p>This is a disposable, reproducible rules laboratory for Revelation. The four stakes—enemies, clues, civilians and infrastructure—are values in the world, not compulsory objectives. The present fixture focuses on combat, clues and a timed environmental consequence.</p>
-   <div class="about-grid"><section class="panel"><h3>Turn contract</h3><ol><li>Choose one Approach. It provides dice and guaranteed Aspects, and its Action is locked this turn.</li><li>Evaluate every available Tactic against one frozen snapshot; no cascades.</li><li>Roll the pool using a deterministic seed.</li><li>Spend successes on Actions, manipulate dice and activate native Aspect thresholds.</li><li>End turn to advance known enemies and persistent world cards.</li></ol></section><section class="panel"><h3>Intentional limitations</h3><ul><li>Combat uses an explicit HP/defense simplification rather than Godot's wound model.</li><li>Aspect names, numerical values, native abilities and cards are experimental.</li><li>The shared pool is curated, not a reward/draw engine yet.</li><li>One free reroll is a testing convenience, not a committed character ability.</li><li>Results export as portable, pinned JSON experiments. No backend, account or sync.</li></ul></section></div>
+   <div class="about-grid"><section class="panel"><h3>Turn contract</h3><ol><li>Choose an Approach. It provides dice and guaranteed Aspects, and its reverse-side Operation is locked this turn.</li><li>Evaluate every available Tactic against one frozen snapshot; no cascades.</li><li>Roll the pool using a deterministic seed.</li><li>Spend successes on Actions, manipulate dice and activate native Aspect thresholds.</li><li>End turn to advance known enemies and persistent world cards.</li></ol></section><section class="panel"><h3>Intentional limitations</h3><ul><li>Combat uses an explicit HP/defense simplification rather than Godot's wound model.</li><li>Aspect names, numerical values, native abilities and cards are experimental.</li><li>The shared pool is curated, not a reward/draw engine yet.</li><li>Operations now come from unselected Approach cards and have validated per-turn usage limits.</li><li>Results export as portable, pinned JSON experiments. No backend, account or sync.</li></ul></section></div>
    <p>Architecture: pure typed command reducer, isolated dice/Aspect/conditions/effects modules, schema validation, deterministic seeded PRNG, action/world triggers, workspace authoring, replay checkpointing, and presentation-only UI.</p>
    <button class="primary" data-view="lab">Open workbench →</button></div>`;
 }
@@ -90,12 +90,28 @@ function saveCard() {
         const next = structuredClone(session.workspace);
         const edited = next.cards.find(c => c.id === card.id);
         edited.name = inputValue('edit-name');
-        edited.action.description = inputValue('edit-desc');
-        edited.action.cost.successes = numberValue('edit-cost');
-        edited.action.target = inputValue('edit-target');
-        edited.action.lifecycle = inputValue('edit-lifecycle');
-        edited.action.tags = inputValue('edit-tags').split(',').map(x => x.trim()).filter(Boolean);
-        edited.action.effects = JSON.parse(inputValue('edit-effects'));
+        if (edited.action) {
+            edited.action.description = inputValue('edit-desc');
+            edited.action.cost.successes = numberValue('edit-cost');
+            edited.action.target = inputValue('edit-target');
+            edited.action.lifecycle = inputValue('edit-lifecycle');
+            edited.action.tags = inputValue('edit-tags').split(',').map(x => x.trim()).filter(Boolean);
+            edited.action.effects = JSON.parse(inputValue('edit-effects'));
+        }
+        if (edited.operation) {
+            edited.operation.description = inputValue('edit-operation-desc');
+            edited.operation.kind = inputValue('edit-operation-kind');
+            edited.operation.usesPerTurn = numberValue('edit-operation-uses');
+            edited.operation.accepts = {
+                colors: inputValue('edit-operation-colors').split(',').map(x => x.trim()).filter(Boolean),
+                outcomes: inputValue('edit-operation-outcomes')
+            };
+            const color = inputValue('edit-operation-to-color');
+            if (edited.operation.kind === 'recolor_reroll')
+                edited.operation.toColor = color;
+            else
+                delete edited.operation.toColor;
+        }
         if (edited.approach) {
             edited.approach.dice = parsePairs(inputValue('edit-dice'), 'dice');
             edited.approach.aspectGrants = parsePairs(inputValue('edit-aspects'), 'aspects');
@@ -215,7 +231,7 @@ function equip() {
             render();
             return;
         }
-        const approaches = next.loadout.filter(k => next.cards.find(c => c.id === k)?.kind === 'approach_action');
+        const approaches = next.loadout.filter(k => next.cards.find(c => c.id === k)?.kind.startsWith('approach_'));
         if (approaches.length === 1 && approaches[0] === id) {
             session.notice = 'Cannot unequip your final Approach';
             render();
@@ -246,8 +262,9 @@ function importFile(file) {
         render();
     } });
 }
+let suppressNextDieClick = false;
 root.addEventListener('click', (event) => {
-    const el = event.target.closest('button[data-choose],button[data-card],button[data-die],button[data-innate],button[data-edit],button[data-view],button[data-dismiss],button[data-restart],button[data-verify],button[data-export],button[data-import],button[data-resolve-tactics],button[data-roll],button[data-end-turn],button[data-refresh],button[data-reroll],button[data-auto-pay],button[data-execute],button[data-clear-card],button[data-clone],button[data-equip],button[data-apply-recipe],button[data-apply-workspace],button[data-download-workspace]');
+    const el = event.target.closest('button[data-choose],button[data-card],button[data-die],button[data-unstage-die],button[data-target],button[data-operation],button[data-innate],button[data-edit],button[data-view],button[data-dismiss],button[data-restart],button[data-verify],button[data-export],button[data-import],button[data-resolve-tactics],button[data-roll],button[data-end-turn],button[data-refresh],button[data-reroll],button[data-auto-pay],button[data-execute],button[data-clear-card],button[data-clear-dice],button[data-clone],button[data-equip],button[data-apply-recipe],button[data-apply-workspace],button[data-download-workspace]');
     if (!el || el.hasAttribute('disabled'))
         return;
     const attr = (key) => el.getAttribute(`data-${key}`);
@@ -263,7 +280,15 @@ root.addEventListener('click', (event) => {
         return;
     }
     if (el.hasAttribute('data-choose')) {
-        cmd({ type: 'CHOOSE_APPROACH', cardId: attr('choose') });
+        // From the player’s perspective, approach choice immediately resolves the pre-roll pipeline.
+        if (session.command({ type: 'CHOOSE_APPROACH', cardId: attr('choose') })) {
+            session.command({ type: 'RESOLVE_TACTICS' });
+            session.command({ type: 'ROLL_POOL' });
+            selectedCard = null;
+            selectedDice.clear();
+            targetId = null;
+        }
+        render();
         return;
     }
     if (el.hasAttribute('data-resolve-tactics')) {
@@ -283,10 +308,14 @@ root.addEventListener('click', (event) => {
         return;
     }
     if (el.hasAttribute('data-card')) {
-        selectedCard = attr('card');
-        selectedDice.clear();
-        const c = getCard(selectedCard);
-        targetId = c ? defaultTarget(c) : null;
+        const id = attr('card');
+        const c = getCard(id);
+        if (!c?.action || session.state.phase !== 'actions')
+            return;
+        if (selectedCard !== id)
+            selectedDice.clear();
+        selectedCard = id;
+        targetId = defaultTarget(c);
         render();
         return;
     }
@@ -296,7 +325,26 @@ root.addEventListener('click', (event) => {
         render();
         return;
     }
+    if (el.hasAttribute('data-clear-dice')) {
+        selectedDice.clear();
+        render();
+        return;
+    }
+    if (el.hasAttribute('data-unstage-die')) {
+        selectedDice.delete(attr('unstage-die'));
+        render();
+        return;
+    }
+    if (el.hasAttribute('data-target')) {
+        targetId = attr('target');
+        render();
+        return;
+    }
     if (el.hasAttribute('data-die')) {
+        if (suppressNextDieClick) {
+            suppressNextDieClick = false;
+            return;
+        }
         const id = attr('die');
         if (selectedDice.has(id))
             selectedDice.delete(id);
@@ -305,15 +353,15 @@ root.addEventListener('click', (event) => {
         render();
         return;
     }
+    if (el.hasAttribute('data-operation')) {
+        const id = attr('operation'), die = Array.from(selectedDice)[0];
+        if (die)
+            cmd({ type: 'USE_OPERATION', cardId: id, dieId: die });
+        return;
+    }
     if (el.hasAttribute('data-auto-pay')) {
         selectedDice = new Set(recommendedPayment(session.state, session.workspace, selectedCard ?? '') ?? []);
         render();
-        return;
-    }
-    if (el.hasAttribute('data-reroll')) {
-        const die = Array.from(selectedDice)[0];
-        if (die)
-            cmd({ type: 'REROLL_DIE', dieId: die });
         return;
     }
     if (el.hasAttribute('data-execute')) {
@@ -383,6 +431,82 @@ root.addEventListener('click', (event) => {
         return;
     }
 });
+let drag = null;
+root.addEventListener('pointerdown', (event) => {
+    const e = event;
+    if (e.button !== 0 || session.state.phase !== 'actions')
+        return;
+    const btn = e.target.closest('button[data-draggable-die]');
+    if (!btn || btn.disabled)
+        return;
+    const dieId = btn.dataset.draggableDie;
+    if (!session.state.dice.some(d => d.id === dieId && d.zone === 'Pool'))
+        return;
+    drag = { dieId, startX: e.clientX, startY: e.clientY, ghost: null, hover: null, moved: false };
+});
+if (typeof window !== 'undefined') {
+    window.addEventListener('pointermove', (e) => {
+        if (!drag)
+            return;
+        const x = e.clientX, y = e.clientY;
+        if (!drag.moved && Math.hypot(x - drag.startX, y - drag.startY) < 7)
+            return;
+        if (!drag.moved) {
+            drag.moved = true;
+            const original = root.querySelector(`button[data-die="${drag.dieId}"]`);
+            if (original) {
+                drag.ghost = original.cloneNode(true);
+                drag.ghost.classList.add('drag-ghost');
+                drag.ghost.removeAttribute('data-die');
+                document.body.appendChild(drag.ghost);
+            }
+        }
+        e.preventDefault();
+        if (drag.ghost) {
+            drag.ghost.style.left = x + 'px';
+            drag.ghost.style.top = y + 'px';
+        }
+        const found = document.elementFromPoint(x, y)?.closest('[data-drop-operation],[data-drop-action]') ?? null;
+        if (drag.hover !== found) {
+            drag.hover?.classList.remove('drop-hover');
+            drag.hover = found;
+            found?.classList.add('drop-hover');
+        }
+    }, { passive: false });
+    window.addEventListener('pointerup', (e) => {
+        if (!drag)
+            return;
+        const current = drag;
+        drag = null;
+        current.hover?.classList.remove('drop-hover');
+        current.ghost?.remove();
+        if (!current.moved)
+            return;
+        suppressNextDieClick = true;
+        window.setTimeout(() => { suppressNextDieClick = false; }, 120);
+        const drop = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-drop-operation],[data-drop-action]');
+        if (!drop)
+            return;
+        const operation = drop.dataset.dropOperation, action = drop.dataset.dropAction;
+        if (operation) {
+            cmd({ type: 'USE_OPERATION', cardId: operation, dieId: current.dieId });
+            return;
+        }
+        if (action) {
+            const card = getCard(action);
+            if (!card?.action || session.state.phase !== 'actions' || session.state.selectedApproachId === action ||
+                !session.state.cards.some(c => c.id === action && c.zone === 'available'))
+                return;
+            if (selectedCard !== action)
+                selectedDice.clear();
+            selectedCard = action;
+            targetId = targetId && card.action.target !== 'self' ? targetId : defaultTarget(card);
+            selectedDice.add(current.dieId);
+            render();
+        }
+    });
+    window.addEventListener('pointercancel', () => { drag?.hover?.classList.remove('drop-hover'); drag?.ghost?.remove(); drag = null; });
+}
 root.addEventListener('change', (event) => {
     const t = event.target;
     if (t.id === 'target-select')

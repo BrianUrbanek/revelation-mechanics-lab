@@ -1,5 +1,6 @@
 import { normalizeSeed } from './rng.js';
-import { appendDice, planPayment, rerollDie, rollDice, successValue } from './rules/dice.js';
+import { appendDice, planPayment, rollDice, successValue } from './rules/dice.js';
+import { operationError, applyOperation } from './rules/operations.js';
 import { makeSnapshot, evaluateCondition } from './rules/conditions.js';
 import { contributions, totals, matchesThreshold } from './rules/aspects.js';
 import { advanceWorld, reactToAttack, resolveEffects } from './rules/effects.js';
@@ -14,7 +15,7 @@ export function startGame(workspace, seed) {
         dice: [], tactics: [], aspectsFromEffects: [], actors: workspace.encounter.enemies.map(a => ({ ...a, tags: [...a.tags], hpCurrent: a.hp })),
         world: workspace.encounter.worldCards.map(w => ({ ...w, countersCurrent: { ...w.counters }, timerCurrent: w.timer, expired: false })),
         player: { hp: workspace.encounter.playerHp, maxHp: workspace.encounter.playerHp, defense: 0, clues: 0 },
-        activatedInnates: [], actionsPlayed: 0, rerollsUsed: 0, events: [] };
+        activatedInnates: [], actionsPlayed: 0, operationsUsed: {}, events: [] };
 }
 function error(reason) { return { ok: false, error: reason }; }
 function addEvent(s, type, message, source, details) {
@@ -61,7 +62,7 @@ export function dispatch(before, cmd, w) {
                 if (s.phase !== 'ready')
                     return error('Choose an Approach only in READY phase');
                 const c = getCard(s, w, cmd.cardId);
-                if (!c || c.kind !== 'approach_action' || !c.approach)
+                if (!c || !['approach_operation', 'approach_action'].includes(c.kind) || !c.approach)
                     return error('That Approach is not available');
                 s.selectedApproachId = c.id;
                 s.phase = 'pre_roll_committed';
@@ -114,6 +115,8 @@ export function dispatch(before, cmd, w) {
                 if (ci.usedThisTurn)
                     return error('Card already used this turn');
                 const action = c.action;
+                if (!action)
+                    return error('Card does not have an Action face');
                 if (action.target === 'enemy' && !s.actors.some(a => a.id === cmd.targetId && a.hpCurrent > 0))
                     return error('Select a living enemy target');
                 if (action.target === 'world' && !s.world.some(a => a.id === cmd.targetId && !a.expired))
@@ -181,17 +184,15 @@ export function dispatch(before, cmd, w) {
                 emit('INNATE', `${tier.name} activated`, tier.id);
                 break;
             }
-            case 'REROLL_DIE': {
-                if (s.phase !== 'actions')
-                    return error('Reroll after rolling');
-                if (s.rerollsUsed >= 1)
-                    return error('Starter reroll operation already used this turn');
-                const die = s.dice.find(d => d.id === cmd.dieId && d.zone === 'Pool');
-                if (!die)
-                    return error('Reroll requires a die in Pool');
-                const { old, next } = rerollDie(s, die);
-                s.rerollsUsed++;
-                emit('REROLL', `${die.id} (${old}) replaced with ${next.id} (${next.value})`, die.id);
+            case 'USE_OPERATION': {
+                const card = getCard(s, w, cmd.cardId);
+                const die = s.dice.find(d => d.id === cmd.dieId);
+                const problem = operationError(s, card ?? undefined, die);
+                if (problem)
+                    return error(problem);
+                const result = applyOperation(s, card, die);
+                emit('OPERATION', result.description, card.id, { oldId: die.id, newId: result.next.id, oldValue: result.old, newValue: result.next.value });
+                emit('ASPECTS', `Aspect totals: ${JSON.stringify(totals(contributions(s, w)))}`);
                 break;
             }
             case 'END_TURN': {
@@ -231,7 +232,7 @@ function resetTurn(s, emit) {
     s.aspectsFromEffects = [];
     s.activatedInnates = [];
     s.actionsPlayed = 0;
-    s.rerollsUsed = 0;
+    s.operationsUsed = {};
     s.player.defense = 0;
     for (const card of s.cards)
         card.usedThisTurn = false;
@@ -239,5 +240,5 @@ function resetTurn(s, emit) {
 }
 export function recommendedPayment(s, w, cardId) {
     const c = getCard(s, w, cardId);
-    return c && c.id !== s.selectedApproachId ? planPayment(s, c.action.cost.successes, c.action.cost.color) : null;
+    return c?.action && c.id !== s.selectedApproachId ? planPayment(s, c.action.cost.successes, c.action.cost.color) : null;
 }

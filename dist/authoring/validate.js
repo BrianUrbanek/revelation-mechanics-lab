@@ -7,7 +7,7 @@ export function validateWorkspace(data) {
     if (typeof data !== 'object' || data === null || Array.isArray(data))
         return { ok: false, errors: ['Root: expected workspace object'] };
     const w = data;
-    if (w.format !== 'revelation-mechanics-lab' || w.schemaVersion !== 1 || w.ruleset !== 'baseline-v0')
+    if (w.format !== 'revelation-mechanics-lab' || w.schemaVersion !== 2 || w.ruleset !== 'tabletop-v0.2')
         err('root', 'unsupported format, schema version, or ruleset');
     if (!Array.isArray(w.aspects) || w.aspects.length === 0)
         err('aspects', 'expected nonempty array');
@@ -178,9 +178,9 @@ export function validateWorkspace(data) {
             ids.add(c.id);
         if (!isString(c.name))
             err(`${p}.name`, 'required');
-        if (c.kind === 'approach_action') {
+        if (c.kind === 'approach_operation' || c.kind === 'approach_action') {
             if (!c.approach || c.tactic)
-                err(p, 'Approach/Action must have approach face and no tactic face');
+                err(p, 'Approach card must have approach face and no tactic face');
             else {
                 pool(c.approach.dice, `${p}.approach.dice`);
                 grants(c.approach.aspectGrants, `${p}.approach.aspectGrants`);
@@ -196,8 +196,24 @@ export function validateWorkspace(data) {
         }
         else
             err(`${p}.kind`, 'unknown card kind');
+        if (c.kind === 'approach_operation') {
+            if (c.action)
+                err(p, 'Approach/Operation should not have an Action face');
+            const op = c.operation;
+            if (!op || !['reroll', 'recolor_reroll'].includes(op.kind) || !isString(op.description) || !int(op.usesPerTurn) || op.usesPerTurn < 1 || op.usesPerTurn > 10)
+                err(`${p}.operation`, 'invalid Operation');
+            if (op?.kind === 'recolor_reroll' && (!op.toColor || !COLORS.includes(op.toColor)))
+                err(`${p}.operation.toColor`, 'invalid output die color');
+            if (op?.accepts?.colors && !op.accepts.colors.every(color => COLORS.includes(color)))
+                err(`${p}.operation.accepts.colors`, 'unknown color');
+            if (op?.accepts?.outcomes && !['any', 'failure', 'success'].includes(op.accepts.outcomes))
+                err(`${p}.operation.accepts.outcomes`, 'invalid outcome filter');
+        }
+        else if (c.operation)
+            err(`${p}.operation`, 'Operations belong on Approach/Operation cards');
         if (!c.action) {
-            err(`${p}.action`, 'required');
+            if (c.kind !== 'approach_operation')
+                err(`${p}.action`, 'required');
             continue;
         }
         const a = c.action;
@@ -225,7 +241,7 @@ export function validateWorkspace(data) {
         for (const id of w.loadout)
             if (!ids.has(id))
                 err('loadout', `unknown card '${id}'`);
-        if (!w.loadout.some(id => w.cards?.find(c => c.id === id)?.kind === 'approach_action'))
+        if (!w.loadout.some(id => w.cards?.find(c => c.id === id)?.kind?.startsWith('approach_')))
             err('loadout', 'requires an Approach');
         if (new Set(w.loadout).size !== w.loadout.length)
             err('loadout', 'duplicate card IDs (V0 supports single copy)');

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 270">
+<defs><radialGradient id="bg" cx="60%" cy="50%"><stop stop-color="#624c37"/><stop offset=".65" stop-color="#302f2f"/><stop offset="1" stop-color="#111a20"/></radialGradient><linearGradient id="fur"><stop stop-color="#646b62"/><stop offset=".5" stop-color="#283039"/><stop offset="1" stop-color="#101b22"/></linearGradient></defs>
+<rect width="320" height="270" fill="url(#bg)"/><path d="M0 222q60-39 114-10t206-12v70H0Z" fill="#1e2327"/>
+<g opacity=".4" fill="#ed9c4b"><circle cx="40" cy="87" r="3"/><circle cx="269" cy="48" r="4"/><circle cx="289" cy="99" r="2"/><circle cx="72" cy="34" r="2"/><circle cx="254" cy="153" r="3"/></g>
+<path d="M60 246q12-75 46-93 17-15 35-15l34 9 30-16 27 12 28 42 17 61" fill="url(#fur)" stroke="#69766c" stroke-width="4"/>
+<path d="m110 135-18-70 56 32m59 10 25-51 19 97" fill="#253039" stroke="#798179" stroke-width="5"/>
+<path d="M110 101q21-34 50-29 34-4 62 33l16 41-22 30-20-10-13 35-22-13-21 6-19-27-21-18Z" fill="url(#fur)" stroke="#6b7770" stroke-width="4"/>
+<path d="M116 122q16-12 31 0l-10 10-18-4m53-8q20-14 37 0l-12 12-25-3" fill="#ec9f4f" stroke="#f2c47a" stroke-width="2"/>
+<path d="m138 153 23 17 24-16-5 27-19 11-18-13Z" fill="#0b1216" stroke="#999c92" stroke-width="3"/><path d="m133 176 10 22 18-7 19 7 10-22" stroke="#ddbeaa" fill="#281b1b" stroke-width="3"/>
+<path d="M93 201q-22-8-35-29m172 13 32-15" stroke="#db8b4a" stroke-width="8" opacity=".5"/><text x="17" y="254" font-size="10" fill="#d9aa72" font-family="serif" letter-spacing="3">ASH HOUND</text>
+</svg>

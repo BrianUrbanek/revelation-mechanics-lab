@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 270">
+<defs><radialGradient id="bg"><stop stop-color="#55363f"/><stop offset=".6" stop-color="#2b2632"/><stop offset="1" stop-color="#151820"/></radialGradient><linearGradient id="robe"><stop stop-color="#55515b"/><stop offset=".6" stop-color="#23252c"/><stop offset="1" stop-color="#111620"/></linearGradient></defs>
+<rect width="320" height="270" fill="url(#bg)"/><g stroke="#dd6971" fill="none" opacity=".24"><circle cx="158" cy="111" r="90" stroke-width="3"/><path d="m158 21 59 138-120-50 117-44-56 133-48-133 110 96" stroke-width="2"/></g>
+<path d="M64 270q14-104 62-132l16-15 45-4 23 18q51 29 56 133Z" fill="url(#robe)" stroke="#63626c" stroke-width="3"/>
+<path d="M99 169q-8-80 12-118 22-46 51-47 40 7 61 56 17 48 3 108l-24-34-62-6Z" fill="#20242b" stroke="#5c5863" stroke-width="4"/><path d="M120 94q12-49 44-53 28 0 43 52l-15 55-59 1Z" fill="#14161b"/><path d="m137 101 22 8-20 10m44-10 18-9-3 19" fill="#ab535a" opacity=".9"/>
+<path d="M145 135q17 17 34 0" fill="none" stroke="#b7958b" stroke-width="3"/><path d="M111 159q25 10 49 7 35-3 55-10" stroke="#73737b" stroke-width="6" fill="none"/><path d="M160 168v102" stroke="#a27670" stroke-width="4"/>
+<g><path d="M90 223q-21-10-26-36l-17-6 7 37 33 36" fill="#45404a" stroke="#66616d" stroke-width="3"/><path d="M232 226q23-20 19-45l17-7-1 45-31 37" fill="#45404a" stroke="#66616d" stroke-width="3"/></g>
+<path d="M27 236q26-16 45-6" stroke="#bf4f59" stroke-width="6" opacity=".55"/><text x="17" y="254" font-size="10" fill="#bf8891" font-family="serif" letter-spacing="3">CULTIST</text>
+</svg>

@@ -1,6 +1,6 @@
 # Publishing Revelation Mechanics Lab on GitHub Pages
 
-This is the v0.1 **static** mechanics workbench, without the planned tabletop-style redesign. No backend is required.
+This is the v0.2 **static** mechanics tabletop workbench, with original SVG placeholder art, draggable dice and Approach/Operation cards. No backend is required.
 
 ## Repository bootstrap
 

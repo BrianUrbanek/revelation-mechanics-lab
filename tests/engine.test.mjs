@@ -26,11 +26,12 @@ test('starter validates; invalid data fails with precise errors',()=>{
   assert.match(validateWorkspace(unknown).errors.join(' '),/unknown primitive/);
   const wrong=w();wrong.loadout.push('no-such-card');assert.match(validateWorkspace(wrong).errors.join(' '),/unknown card/);
 });
-test('exactly one Approach and chosen face unavailable as Action',()=>{
+test('exactly one Approach and chosen Operation face unavailable',()=>{
   let s=start();s=send(s,{type:'CHOOSE_APPROACH',cardId:'aggressive'});
   assert.equal(s.phase,'pre_roll_committed');
   assert.equal(dispatch(s,{type:'CHOOSE_APPROACH',cardId:'guarded'},starter).ok,false);
   s=send(s,{type:'RESOLVE_TACTICS'});s=send(s,{type:'ROLL_POOL'});
+  assert.equal(dispatch(s,{type:'USE_OPERATION',cardId:'aggressive',dieId:s.dice[0].id},starter).ok,false);
   assert.equal(dispatch(s,{type:'PLAY_ACTION',cardId:'aggressive',targetId:'cultist',paymentIds:[]},starter).ok,false);
   assert.equal(s.cards.find(c=>c.id==='cautious').zone,'available');
 });
@@ -77,20 +78,45 @@ test('payment has atomic rejection; spending preserves Aspect contribution',()=>
   assert.ok(s.events.some(e=>e.type==='WORLD_TRIGGER'));
 });
 test('non-aggressive clue collection does not destroy clues on top of collection',()=>{
-  let s=setup('aggressive');let payment=recommendedPayment(s,starter,'cautious');
-  if(!payment){s.dice.find(d=>d.color==='basic').value=10;payment=recommendedPayment(s,starter,'cautious')}
-  s=send(s,{type:'PLAY_ACTION',cardId:'cautious',targetId:'evidence',paymentIds:payment});
-  assert.equal(s.player.clues,1);assert.equal(s.world.find(w=>w.id==='evidence').countersCurrent.clues,2);
+  let s=setup('cautious');let payment=recommendedPayment(s,starter,'pattern');
+  if(!payment){s.dice.find(d=>d.color==='basic').value=10;payment=recommendedPayment(s,starter,'pattern')}
+  s=send(s,{type:'PLAY_ACTION',cardId:'pattern',targetId:'evidence',paymentIds:payment});
+  assert.equal(s.player.clues,2);assert.equal(s.world.find(w=>w.id==='evidence').countersCurrent.clues,1);
   assert.equal(s.events.some(e=>e.type==='WORLD_TRIGGER'),false);
 });
 test('failed die reroll replaces identity; transformations only affect old contribution',()=>{
   let s=setup();const d=s.dice.find(x=>x.color==='red');d.value=1;
   const before=contributions(s,starter).filter(c=>c.source.includes(d.id));assert.ok(before.length);
-  s=send(s,{type:'REROLL_DIE',dieId:d.id});
+  s=send(s,{type:'USE_OPERATION',cardId:'cautious',dieId:d.id});
   assert.equal(s.dice.find(x=>x.id===d.id).zone,'Removed');
   assert.equal(contributions(s,starter).some(c=>c.source===before[0].source),false);
   assert.ok(s.dice.some(x=>x.source===`reroll of ${d.id}`&&x.value!==null));
-  assert.equal(dispatch(s,{type:'REROLL_DIE',dieId:s.dice.at(-1).id},starter).ok,false);
+  assert.equal(dispatch(s,{type:'USE_OPERATION',cardId:'cautious',dieId:s.dice.at(-1).id},starter).ok,false);
+});
+test('Operation restrictions, per-turn use limits, and nonselected Approach requirement',()=>{
+  let s=setup('cautious');
+  const red=s.dice.find(d=>d.color==='blue');
+  const before=structuredClone(s);
+  const invalid=dispatch(s,{type:'USE_OPERATION',cardId:'aggressive',dieId:red.id},starter);
+  assert.equal(invalid.ok,false);assert.deepEqual(s,before);
+  const basic=s.dice.find(d=>d.color==='basic');
+  const converted=send(s,{type:'USE_OPERATION',cardId:'guarded',dieId:basic.id});
+  assert.equal(converted.dice.find(d=>d.id===basic.id).zone,'Removed');
+  const out=converted.dice.at(-1);assert.equal(out.color,'green');assert.ok(out.value>=1&&out.value<=10);
+  assert.ok(out.lineage.includes(basic.id));
+  assert.equal(converted.operationsUsed.guarded,1);
+  assert.equal(dispatch(converted,{type:'USE_OPERATION',cardId:'guarded',dieId:out.id},starter).ok,false);
+  assert.equal(dispatch(converted,{type:'USE_OPERATION',cardId:'cautious',dieId:out.id},starter).ok,false);
+  s=send(converted,{type:'END_TURN'});assert.deepEqual(s.operationsUsed,{});
+});
+test('reroll Operation changes source eligibility without removing other dice Aspects',()=>{
+  let s=setup('guarded');const blue=s.dice.find(d=>d.color==='green');
+  blue.value=2;
+  const before=contributions(s,starter).filter(c=>c.source.includes(blue.id));assert.ok(before.length);
+  s=send(s,{type:'USE_OPERATION',cardId:'cautious',dieId:blue.id});
+  assert.equal(s.dice.find(d=>d.id===blue.id).zone,'Removed');
+  assert.ok(s.dice.at(-1).source.includes(blue.id));
+  assert.equal(contributions(s,starter).some(c=>c.source===before[0].source),false);
 });
 test('threshold ability and end-turn Aspect reset / active persistent identity grant',()=>{
   let s=setup('aggressive');

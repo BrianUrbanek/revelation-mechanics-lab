@@ -40,3 +40,14 @@
 3. Test printed Action Aspect contributions vs. dice/listener-only contributions behind an explicit ruleset toggle.
 4. Replace trivial recipes with parameterized multi-step authoring patterns only when playtest demonstrates demand.
 5. Add conditional conversions (e.g., Clues into Civilian protection) *after* basic tension is validated.
+
+## 2026-11-26 — v0.2 tabletop interface and Approach/Operation model
+
+- **User correction:** Approach reverse faces are usually **Operations**, not Actions. New default families are Approach/Operation and Tactic/Action. Optional Approach/Action exceptions remain authorable/migratable.
+- Four new starter Operations exercise die rerolls and recolor-rerolls; no universal free reroll. Usage limited and validated against available pool dice, filters, and selected Approach.
+- Approach selection in the UI immediately assembles, evaluates Tactics, and rolls. The pure command engine still exposes the three separate deterministic commands.
+- Cards, individual dice, host/enemy portraits and world cards now appear as a static Revelation-style tabletop. The host and enemies use original provisional SVG assets.
+- Pointer drag/drop uses transient UI staging for Action payments; only an accepted `PLAY_ACTION` spends dice. Operations use a unified `USE_OPERATION` command from either drag/drop or fallback selection.
+- Native thresholds, Tactic provenance, dice lineage, Aspect sources and events remain accessible through the collapsed inspector.
+- Versioned workspace v2 and replay v2; v0.1 saved workspaces migrate without discarding their author-created Approach/Action cards; old replays are correctly rejected as incompatible.
+- **Known limitation:** Chromium headless hangs in the current container; do not claim pixel-level visual verification. Static server / module access, TypeScript compile, Node engine tests and simulated UI integration tests are verified independently.

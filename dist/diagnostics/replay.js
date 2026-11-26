@@ -28,10 +28,10 @@ export function exportReplay(workspace, seed, commands) {
         state = result.state;
         hashes.push(checkpoint(state));
     }
-    return { format: 'revelation-mechanics-lab-replay', schemaVersion: 1, engineVersion: 'baseline-v0.1', seed, workspace: structuredClone(workspace), contentFingerprint: fingerprint(workspace), startingStateHash: hashes[0], commands: structuredClone(commands), checkpoints: hashes };
+    return { format: 'revelation-mechanics-lab-replay', schemaVersion: 2, engineVersion: 'tabletop-v0.2', seed, workspace: structuredClone(workspace), contentFingerprint: fingerprint(workspace), startingStateHash: hashes[0], commands: structuredClone(commands), checkpoints: hashes };
 }
 export function replay(bundle) {
-    if (bundle.format !== 'revelation-mechanics-lab-replay' || bundle.schemaVersion !== 1 || bundle.engineVersion !== 'baseline-v0.1')
+    if (bundle.format !== 'revelation-mechanics-lab-replay' || bundle.schemaVersion !== 2 || bundle.engineVersion !== 'tabletop-v0.2')
         throw new Error('Unsupported replay format/version');
     if (fingerprint(bundle.workspace) !== bundle.contentFingerprint)
         throw new Error('Pinned workspace fingerprint mismatch');

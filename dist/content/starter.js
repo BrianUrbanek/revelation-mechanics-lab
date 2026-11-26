@@ -1,9 +1,9 @@
 const grants = (...a) => a.map(([aspectId, amount]) => ({ aspectId, amount }));
 const attack = (name, damage, cost) => ({ description: name, cost: { successes: cost }, target: 'enemy', tags: ['attack'], effects: [{ op: 'damage_enemy', amount: damage }], lifecycle: 'discard_on_use' });
-const approach = (id, name, dice, aspects, action) => ({ id, name, kind: 'approach_action', provenance: 'bespoke', approach: { dice, aspectGrants: aspects }, action });
+const approach = (id, name, dice, aspects, operation) => ({ id, name, kind: 'approach_operation', provenance: 'bespoke', approach: { dice, aspectGrants: aspects }, operation });
 const tactic = (id, name, condition, addDice, action) => ({ id, name, kind: 'tactic_action', provenance: 'shared', tactic: { condition, addDice }, action });
 export const starter = {
-    format: 'revelation-mechanics-lab', schemaVersion: 1, ruleset: 'baseline-v0',
+    format: 'revelation-mechanics-lab', schemaVersion: 2, ruleset: 'tabletop-v0.2',
     aspects: [
         { id: 'wrath', name: 'Wrath', note: 'Force, immediacy, conflict' },
         { id: 'insight', name: 'Insight', note: 'Observation, pattern recognition, evidence' },
@@ -39,10 +39,10 @@ export const starter = {
         ]
     },
     cards: [
-        approach('aggressive', 'Aggressive', { red: 3, basic: 2 }, grants(['wrath', 1]), attack('Suppressing Burst · Deal 2 damage.', 2, 2)),
-        approach('cautious', 'Cautious', { blue: 2, yellow: 1, basic: 2 }, grants(['insight', 1]), { description: 'Search the scene. Recover 1 clue from Fragile Testimony.', cost: { successes: 1 }, target: 'world', tags: ['investigation'], effects: [{ op: 'collect_clues', amount: 1, worldId: 'evidence' }], lifecycle: 'discard_on_use' }),
-        approach('guarded', 'Guarded', { green: 3, basic: 1 }, grants(['aegis', 1]), { description: 'Prepare. Gain 3 defense.', cost: { successes: 1 }, target: 'self', tags: ['defense'], effects: [{ op: 'grant_defense', amount: 3 }], lifecycle: 'discard_on_use' }),
-        approach('methodical', 'Methodical', { brown: 1, red: 1, blue: 1, basic: 2 }, grants(['weave', 1]), { description: 'Disrupt preparations. Delay Cracking Seal by 2 turns.', cost: { successes: 2 }, target: 'world', tags: ['ritual'], effects: [{ op: 'delay_world_card', worldId: 'ritual', amount: 2 }], lifecycle: 'discard_on_use' }),
+        approach('aggressive', 'Aggressive', { red: 3, basic: 2 }, grants(['wrath', 1]), { kind: 'reroll', description: 'Blood Rush · Reroll a failed Red die.', usesPerTurn: 1, accepts: { colors: ['red'], outcomes: 'failure' } }),
+        approach('cautious', 'Cautious', { blue: 2, yellow: 1, basic: 2 }, grants(['insight', 1]), { kind: 'reroll', description: 'Reassess · Reroll any one die.', usesPerTurn: 1 }),
+        approach('guarded', 'Guarded', { green: 3, basic: 1 }, grants(['aegis', 1]), { kind: 'recolor_reroll', description: 'Steady Breath · Turn a Basic die into a Green die and reroll.', usesPerTurn: 1, accepts: { colors: ['basic'] }, toColor: 'green' }),
+        approach('methodical', 'Methodical', { brown: 1, red: 1, blue: 1, basic: 2 }, grants(['weave', 1]), { kind: 'recolor_reroll', description: 'Transmute · Turn any die into Yellow and reroll.', usesPerTurn: 1, toColor: 'yellow' }),
         tactic('momentum', 'Momentum', { kind: 'enemy_count_at_least', count: 2 }, { red: 1 }, attack('Close Strike · Deal 1 damage.', 1, 1)),
         tactic('pattern', 'Pattern Recognition', { kind: 'approach_grants_aspect', aspectId: 'insight', amount: 1 }, { blue: 1 }, { description: 'Gather testimony. Collect up to 2 clues.', cost: { successes: 2 }, target: 'world', tags: ['investigation'], effects: [{ op: 'collect_clues', amount: 2, worldId: 'evidence' }], lifecycle: 'discard_on_use' }),
         tactic('cover', 'Cover Story', { kind: 'world_card_present', worldId: 'evidence' }, { green: 1 }, { description: 'Take cover. Gain 4 defense.', cost: { successes: 2 }, target: 'self', tags: ['defense'], effects: [{ op: 'grant_defense', amount: 4 }], lifecycle: 'discard_on_use' }),

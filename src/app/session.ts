@@ -2,6 +2,7 @@ import type {Command,GameState,ReplayBundle,Workspace} from '../domain/types.js'
 import {starter} from '../content/starter.js';
 import {startGame,dispatch} from '../engine/reducer.js';
 import {validateWorkspace} from '../authoring/validate.js';
+import {migrateWorkspace} from '../content/migrate.js';
 import {checkpoint,exportReplay,replay} from '../diagnostics/replay.js';
 const STORAGE='revelation-mechanics-lab-v0';
 export class Session {
@@ -12,7 +13,7 @@ export class Session {
   notice='';
   constructor(){
     try{const raw=localStorage.getItem(STORAGE);if(raw){
-      const saved=JSON.parse(raw) as {workspace:unknown;seed:number};const result=validateWorkspace(saved.workspace);
+      const saved=JSON.parse(raw) as {workspace:unknown;seed:number};const result=validateWorkspace(migrateWorkspace(saved.workspace));
       if(result.ok&&result.workspace){this.workspace=result.workspace;this.seed=Number(saved.seed)||10851;}
       else this.notice='Saved workspace was incompatible; loaded starter fixture.';
     }}catch{this.notice='Saved workspace could not be read; starter fixture restored.';}
@@ -27,7 +28,7 @@ export class Session {
   restart(seed=this.seed):void{this.seed=seed>>>0||1;this.state=startGame(this.workspace,this.seed);this.commands=[];this.notice='Experiment restarted with seed '+this.seed;this.save();}
   save():void{try{localStorage.setItem(STORAGE,JSON.stringify({workspace:this.workspace,seed:this.seed}));}catch{this.notice='Browser storage unavailable: export your workspace as JSON.';}}
   adopt(next:unknown):boolean{
-    const result=validateWorkspace(next);
+    const result=validateWorkspace(migrateWorkspace(next));
     if(!result.ok){this.notice=result.errors.slice(0,8).join(' · ');return false;}
     this.workspace=result.workspace!;this.restart(this.seed);this.notice='Validated and applied workspace. A fresh experiment started.';return true;
   }

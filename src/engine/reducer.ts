@@ -1,6 +1,7 @@
 import type {CardDefinition,Command,Event,GameState,Transition,Workspace,Effect} from '../domain/types.js';
 import {normalizeSeed} from './rng.js';
-import {appendDice,availableSuccesses,planPayment,rerollDie,rollDice,successValue} from './rules/dice.js';
+import {appendDice,availableSuccesses,planPayment,rollDice,successValue} from './rules/dice.js';
+import {operationError,applyOperation} from './rules/operations.js';
 import {makeSnapshot,evaluateCondition} from './rules/conditions.js';
 import {contributions,totals,matchesThreshold} from './rules/aspects.js';
 import {advanceWorld,reactToAttack,resolveEffects} from './rules/effects.js';
@@ -13,7 +14,7 @@ export function startGame(workspace:Workspace,seed:number):GameState{
     dice:[],tactics:[],aspectsFromEffects:[],actors:workspace.encounter.enemies.map(a=>({...a,tags:[...a.tags],hpCurrent:a.hp})),
     world:workspace.encounter.worldCards.map(w=>({...w,countersCurrent:{...w.counters},timerCurrent:w.timer,expired:false})),
     player:{hp:workspace.encounter.playerHp,maxHp:workspace.encounter.playerHp,defense:0,clues:0},
-    activatedInnates:[],actionsPlayed:0,rerollsUsed:0,events:[]};
+    activatedInnates:[],actionsPlayed:0,operationsUsed:{},events:[]};
 }
 function error(reason:string):Transition{return {ok:false,error:reason};}
 function addEvent(s:GameState,type:string,message:string,source?:string,details?:Record<string,unknown>):void{
@@ -42,7 +43,7 @@ export function dispatch(before:GameState,cmd:Command,w:Workspace):Transition{
   try{switch(cmd.type){
     case 'CHOOSE_APPROACH':{
       if(s.phase!=='ready')return error('Choose an Approach only in READY phase');
-      const c=getCard(s,w,cmd.cardId);if(!c||c.kind!=='approach_action'||!c.approach)return error('That Approach is not available');
+      const c=getCard(s,w,cmd.cardId);if(!c||!['approach_operation','approach_action'].includes(c.kind)||!c.approach)return error('That Approach is not available');
       s.selectedApproachId=c.id;s.phase='pre_roll_committed';
       emit('APPROACH',`Committed to ${c.name}: ${Object.entries(c.approach.dice).map(([a,n])=>`${n} ${a}`).join(', ')}`,c.id);
       for(const g of c.approach.aspectGrants)emit('ASPECT_SOURCE',`${c.name} guarantees ${g.amount} ${g.aspectId}`,c.id);
@@ -75,7 +76,7 @@ export function dispatch(before:GameState,cmd:Command,w:Workspace):Transition{
       if(s.phase!=='actions')return error('Actions may only be played after rolling');
       const c=getCard(s,w,cmd.cardId);if(!c||s.selectedApproachId===cmd.cardId)return error('Card unavailable (or selected as Approach)');
       const ci=s.cards.find(x=>x.id===cmd.cardId)!;if(ci.usedThisTurn)return error('Card already used this turn');
-      const action=c.action;
+      const action=c.action;if(!action)return error('Card does not have an Action face');
       if(action.target==='enemy'&&!s.actors.some(a=>a.id===cmd.targetId&&a.hpCurrent>0))return error('Select a living enemy target');
       if(action.target==='world'&&!s.world.some(a=>a.id===cmd.targetId&&!a.expired))return error('Select an active world card');
       if(action.target==='world'&&action.effects.some(ef=>'worldId' in ef&&ef.worldId!==cmd.targetId))return error('This authored Action targets a specific world card; choose its listed target');
@@ -112,12 +113,14 @@ export function dispatch(before:GameState,cmd:Command,w:Workspace):Transition{
       resolveEffects(s,tier.effects,cmd.targetId,emit,tier.name);s.activatedInnates.push(tier.id);
       emit('INNATE',`${tier.name} activated`,tier.id);break;
     }
-    case 'REROLL_DIE':{
-      if(s.phase!=='actions')return error('Reroll after rolling');
-      if(s.rerollsUsed>=1)return error('Starter reroll operation already used this turn');
-      const die=s.dice.find(d=>d.id===cmd.dieId&&d.zone==='Pool');if(!die)return error('Reroll requires a die in Pool');
-      const {old,next}=rerollDie(s,die);s.rerollsUsed++;
-      emit('REROLL',`${die.id} (${old}) replaced with ${next.id} (${next.value})`,die.id);
+    case 'USE_OPERATION':{
+      const card=getCard(s,w,cmd.cardId);
+      const die=s.dice.find(d=>d.id===cmd.dieId);
+      const problem=operationError(s,card??undefined,die);
+      if(problem)return error(problem);
+      const result=applyOperation(s,card!,die!);
+      emit('OPERATION',result.description,card!.id,{oldId:die!.id,newId:result.next.id,oldValue:result.old,newValue:result.next.value});
+      emit('ASPECTS',`Aspect totals: ${JSON.stringify(totals(contributions(s,w)))}`);
       break;
     }
     case 'END_TURN':{
@@ -137,11 +140,11 @@ export function dispatch(before:GameState,cmd:Command,w:Workspace):Transition{
 }
 function resetTurn(s:GameState,emit:(type:string,message:string,source?:string)=>void):void{
   const past=s.turn;
-  s.turn++;s.phase='ready';s.selectedApproachId=null;s.dice=[];s.tactics=[];s.aspectsFromEffects=[];s.activatedInnates=[];s.actionsPlayed=0;s.rerollsUsed=0;
+  s.turn++;s.phase='ready';s.selectedApproachId=null;s.dice=[];s.tactics=[];s.aspectsFromEffects=[];s.activatedInnates=[];s.actionsPlayed=0;s.operationsUsed={};
   s.player.defense=0;for(const card of s.cards)card.usedThisTurn=false;
   emit('TURN_END',`Turn ${past} complete. Choose the next Approach.`);
 }
 export function recommendedPayment(s:GameState,w:Workspace,cardId:string):string[]|null{
   const c=getCard(s,w,cardId);
-  return c&&c.id!==s.selectedApproachId?planPayment(s,c.action.cost.successes,c.action.cost.color):null;
+  return c?.action&&c.id!==s.selectedApproachId?planPayment(s,c.action.cost.successes,c.action.cost.color):null;
 }

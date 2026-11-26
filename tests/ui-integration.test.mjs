@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-test('browser entrypoint renders and routes a complete playable turn through UI controls',async()=>{
+
+test('tabletop UI picks an Approach and rolls immediately, stages dice, plays an Action, and verifies replay',async()=>{
   const handlers={};const root={innerHTML:'',addEventListener(type,fn){handlers[type]=fn},querySelector(){return null}};
   const store=new Map();
   globalThis.localStorage={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value)};
@@ -11,20 +12,24 @@ test('browser entrypoint renders and routes a complete playable turn through UI 
     const el={hasAttribute:k=>Object.hasOwn(attrs,k),getAttribute:k=>attrs[k]??null};
     handlers.click({target:{closest:()=>el}});
   };
-  assert.match(root.innerHTML,/What is your approach/);
-  assert.match(root.innerHTML,/Conditional Tactic/);
+  assert.match(root.innerHTML,/Choose your approach/);
+  assert.match(root.innerHTML,/Tactics waiting to trigger/);
+  assert.match(root.innerHTML,/assets\/portraits\/mara.svg/);
   assert.match(root.innerHTML,/Fragile Testimony/);
-  click('choose','aggressive');assert.match(root.innerHTML,/Commitment made/);
-  click('resolve-tactics');assert.match(root.innerHTML,/The dice are assembled/);
-  click('roll');assert.match(root.innerHTML,/Find the best line/);
-  assert.match(root.innerHTML,/rolled 7/);
+  click('choose','aggressive');
+  assert.match(root.innerHTML,/Unselected Approaches → Operations/);
+  assert.match(root.innerHTML,/Reassess/);
+  assert.match(root.innerHTML,/data-drop-operation="cautious"/);
+  assert.match(root.innerHTML,/data-die="d1"/);
+  assert.match(root.innerHTML,/Tactics → Actions/);
   click('card','momentum');assert.match(root.innerHTML,/Close Strike/);
-  click('auto-pay');assert.match(root.innerHTML,/Resolve Momentum/);
-  click('execute');assert.match(root.innerHTML,/Momentum resolved/);
-  assert.match(root.innerHTML,/attack destroys 1 clues/);
+  click('auto-pay');assert.match(root.innerHTML,/successes staged/);
+  assert.match(root.innerHTML,/Resolve Momentum/);
+  click('execute');assert.match(root.innerHTML,/attack destroys 1 clues/);
   click('verify');assert.match(root.innerHTML,/Replay verified/);
-  click('end-turn');assert.match(root.innerHTML,/What is your approach/);
+  click('end-turn');assert.match(root.innerHTML,/Choose your approach/);
   click('view','editor');assert.match(root.innerHTML,/Author freely/);
   assert.match(root.innerHTML,/Validate, save and restart experiment/);
+  click('edit','guarded');assert.match(root.innerHTML,/Steady Breath/); // operation authoring content
   click('view','about');assert.match(root.innerHTML,/Turn contract/);
 });

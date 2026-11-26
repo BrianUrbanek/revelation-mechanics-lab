@@ -1,6 +1,7 @@
 import { starter } from '../content/starter.js';
 import { startGame, dispatch } from '../engine/reducer.js';
 import { validateWorkspace } from '../authoring/validate.js';
+import { migrateWorkspace } from '../content/migrate.js';
 import { checkpoint, exportReplay, replay } from '../diagnostics/replay.js';
 const STORAGE = 'revelation-mechanics-lab-v0';
 export class Session {
@@ -14,7 +15,7 @@ export class Session {
             const raw = localStorage.getItem(STORAGE);
             if (raw) {
                 const saved = JSON.parse(raw);
-                const result = validateWorkspace(saved.workspace);
+                const result = validateWorkspace(migrateWorkspace(saved.workspace));
                 if (result.ok && result.workspace) {
                     this.workspace = result.workspace;
                     this.seed = Number(saved.seed) || 10851;
@@ -47,7 +48,7 @@ export class Session {
         this.notice = 'Browser storage unavailable: export your workspace as JSON.';
     } }
     adopt(next) {
-        const result = validateWorkspace(next);
+        const result = validateWorkspace(migrateWorkspace(next));
         if (!result.ok) {
             this.notice = result.errors.slice(0, 8).join(' · ');
             return false;

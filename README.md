@@ -1,74 +1,71 @@
-# Revelation Mechanics Lab — First Playable Slice (v0.1)
+# Revelation Mechanics Lab — Tabletop Prototype (v0.2)
 
-Local-first, dependency-free browser experiment based on the two design specs in `docs/` (GDD and TDD). Built in TypeScript with static HTML/CSS. **This is an experimental design laboratory, not a port of the Godot engine or canonical Revelation rules.**
+An intentionally lightweight, playable **Revelation** design lab, published as a static GitHub Pages site. It uses the Godot prototype's interaction grammar (physical dice, tray-resident Operations, targetable world cards) while keeping a **separate modular rules engine** for rapid iteration. It is not the production Godot runtime or a claim that the experimental mechanics are canonical.
 
-## Run
+## Play online
 
-Requires Node 20+ and TypeScript (`tsc`) in your environment. The project includes a `devDependency` declaration for TypeScript if you need to `npm install` (no other external libraries are needed).
+https://brianurbanek.github.io/revelation-mechanics-lab/
+
+## Run locally
+
+Requires Node 20+ and TypeScript. The only developer dependency is TypeScript; no runtime libraries, external APIs, or backend.
 
 ```bash
 npm install
 npm run build
-npm run serve
+npm test
+python3 -m http.server 4173
 ```
 
-Open **http://localhost:4173** in a browser. On machines with a global TypeScript installation, `npm run build` works without installing dependencies.
+Open http://localhost:4173/ and do not load `index.html` via `file://` (module imports are restricted).
 
-**Do not double-click `index.html`**: browsers restrict ES module imports over `file://`. Use a static server. For Windows, use `py -m http.server 4173` after `npm run build`, or `npx http-server .`.
+## v0.2 turn controls
 
-Tests: `npm test` runs the Node built-in test suite after TypeScript compilation.
+1. **Choose one Approach** (e.g. Aggressive or Cautious). Tactics immediately evaluate the frozen pre-roll snapshot and all resulting dice roll. The selected Approach cannot use its reverse face.
+2. **Use Operations** from the *other* Approach cards. Drag a physical die from the pool onto an Operation: reroll it or recolor-and-reroll it, subject to the Operation's filters and use count. The old die is Removed; the newly rolled die replaces its Aspect eligibility.
+3. **Play Actions** from the Tactic cards. Drag one or more dice from the pool onto the Action to stage them; staged dice appear in the payment bar. Choose a target by clicking an enemy or a world card, then **Resolve**. Only the final Resolve command spends the dice. You can also click an Action then click dice, or use Auto-pay (keyboard-friendly fallback).
+4. **Use native powers** when enough Aspects are present. Dice spent on Actions still contribute Aspects through the end of the turn; transformed dice do not.
+5. **End Turn** to resolve enemy intent and world timers, or **Refresh** to recover discarded Action cards (costs the turn).
+6. **Inspect** Tactic evaluations, dice origins, Aspect sources, and events through the collapsed Lab Inspector. Export, import, or verify deterministic replays through the top bar.
+7. **Card authoring** lets you edit Approach and Operation faces separately, Tactic conditions, Action effects, equip cards, and test with immediate validation.
 
-## What to do
-
-1. Select an Approach card in the upper-left grid.
-2. Resolve Tactics. Read both successes and failures in the Tactic Inspector.
-3. Roll the assembled dice. Failed colored dice can still contribute Aspects.
-4. Choose an Action card, select an enemy or world target, then select dice or **Auto-select** and resolve.
-5. Watch evidence diminish from attacks; use investigative actions to bank clues instead. World timers and enemy damage progress at **End Turn**.
-6. Activate native Aspect abilities when thresholds are satisfied; use the one free reroll to experiment with Aspect variance.
-7. **Verify replay**, export a full replay snapshot, and import the JSON later to reproduce it exactly.
-8. Go to **Card authoring** to clone cards, edit both faces, experiment with small recipes, equip up to 8 cards, validate, save, and restart.
+The starter encounter has Mara, two enemies, fragile clues, and a timed ritual; damage uses simplified HP/defense rather than Godot's wound/breach system. The character and world images are **original static SVG placeholders** to demonstrate layout, not final art.
 
 ## Architecture
 
-- `src/domain/` — schema and state definitions.
-- `src/engine/reducer.ts` — only mutation boundary; phase gates and atomic command transactions.
-- `src/engine/rules/` — independent dice/Aspects/conditions/effects logic.
-- `src/content/starter.ts` — complete experimental encounter and starting card catalog, kept out of core rules.
-- `src/authoring/validate.ts` — versioned validation and reference checks.
-- `src/diagnostics/replay.ts` — stable snapshots, command logs and reproducible replays.
-- `src/app/session.ts` — workspace and session management; localStorage; import/export.
-- `src/ui/` — pure projections for workbench and authoring UI; `main.ts` dispatches commands, never mutates the game world.
+- `src/domain/` — definitions, state, commands, versioned workspace schema.
+- `src/engine/reducer.ts` — transactional command gate; no DOM dependencies.
+- `src/engine/rules/` — independent dice/Aspects/conditions/Operations/effects.
+- `src/content/starter.ts` — independently authored, experimental test content.
+- `src/content/migrate.ts` — non-destructive v0.1 → v0.2 workspace migration (old Approach/Action cards remain explicit exceptions).
+- `src/authoring/validate.ts` — schema/reference validation for Actions, Operations, conditions, and dice.
+- `src/diagnostics/replay.ts` — seeded PRNG, immutable content fingerprints, command checkpoints.
+- `src/app/session.ts` — browser persistence, workspace import/export, replay operations.
+- `src/ui/render.ts` — static card, dice, battlefield, inspector projections.
+- `src/ui/editor.ts` — rapid authoring for both card families.
+- `src/main.ts` — UI events and drag/drop interaction intent routed to pure engine commands.
+- `assets/portraits/` — editable static SVG placeholder art.
+- `dist/` — compiled JavaScript **checked in for GitHub Pages**. It must be committed with its TS source.
 
-The UI is intentionally simple and does not use React. This is a permitted deviation from the TDD's **provisional** technology recommendation and keeps the prototype self-contained, with no runtime packages or external API calls. A future UI framework migration requires no engine changes.
+No animations, combat FSM, canvas simulation, or VFX; DOM interactions call the same command engine used by tests and replay. Pointer drag/drop does not mutate game state directly. Payments staged in the UI are ephemeral until `PLAY_ACTION` succeeds.
 
-## Deliberately not implemented
+## Design contracts / migrations
 
-- Godot wound/breach math (this slice uses explicitly labeled HP/defense simplification).
-- Full campaign/meta, multi-character missions, map traversal, world-deck shuffling, saved game migrations, asset pipeline.
-- Rich effects/predicate DSL, automated balance optimization, action-printed Aspect contributions, bulk card templating.
-- Full dice zone interactions: on-card placement/storing/splitting/gathering are typed future capabilities, while Pool/Spent/Removed and one reroll are playable now.
-- Online backend/cloud sync. The site can be **statically hosted via GitHub Pages**; workspaces remain local to each browser origin or in exported JSON bundles. See [GITHUB_PAGES.md](GITHUB_PAGES.md).
+- `docs/Revelation_Mechanics_Lab_GDD_v0.1.md` and `docs/Revelation_Mechanics_Lab_TDD_v0.1.md` are the original baseline specs.
+- `docs/Revelation_Mechanics_Lab_v0.2_Design_Delta.md` documents the revised card paradigm and UI interaction goals.
+- `docs/Revelation_Mechanics_Lab_v0.2_Technical_Delta.md` records new semantics, module boundaries and acceptance tests.
+- `DESIGN_LOG.md` records decisions and test results.
 
-## Rules caveats / known V0 decisions
+V0.1 workspaces migrate without throwing away authored Approach/Action reverses. V0.1 **replay traces are deliberately not compatible** with the v0.2 engine because the rules changed; the importer reports an unsupported version rather than falsely verifying them. Export a new v0.2 replay for reproducibility.
 
-- Unselected Approach cards retain their Action faces; selecting an Approach never discards it. Playing its Action face in a different turn **does** discard it under the provisional lifecycle policy.
-- `Refresh` recovers discarded cards and gives up the turn. It is illegal after an Action is played in that turn.
-- One free reroll per turn exists solely to exercise transformative dice semantics and is not intended as a character's canonical innate ability.
-- Directly repeating an Approach selection incurs no cooldown.
-- Eight provisional Aspects are data catalog entries; dice have five colored channels plus Basic.
-- Native Aspects are derived per turn. Rerolled dice replace their original die contributions; ordinary spending preserves them.
-- A Tactic may only read already-known Approach and encounter state; it cannot inspect rolled values or another Tactic's added dice.
-- Editing content restarts the experiment; previous exported replays contain their pinned definitions.
+## Limitations and next experiments
 
-## Ideas for the next slice
-
-- More expressive authoring: in-place effect recipe composition, versioned reusable templates, diffing edits.
-- Two character identities with distinct thresholds using the **same shared card**.
-- Native Aspect grants in growth tracks vs. printed Action elements as a toggleable experiment.
-- Named scenario facts/conditions to test clue↔hostage situational conversions.
-- Tactic and Aspect diagnostics that attribute each outcome to changed build/encounter context.
+- Four initial Approaches, four equipped Tactic/Action cards, and eight placeholder Aspects; no progression/rewards UI yet.
+- Only `reroll` and `recolor_reroll` Operations are implemented. No banking, delayed operations, splitting, or merging.
+- Actions are currently staged on one card at a time; deselecting or changing Actions clears staging, and the die returns to the pool.
+- The shared-action library, loadout size, and Refresh policy are provisional.
+- No multiplayer, cloud saves, external assets pipeline, or campaign layer.
 
 ## GitHub Pages
 
-This repository includes precompiled `dist/` assets for static publishing. See [GITHUB_PAGES.md](GITHUB_PAGES.md) for initial setup and the source + build update workflow.
+`main` → `/(root)` deploys the already-compiled static site; no build workflow required on GitHub. For source changes: `npm test`, then commit both `src/` and `dist/`. See [GITHUB_PAGES.md](GITHUB_PAGES.md).
