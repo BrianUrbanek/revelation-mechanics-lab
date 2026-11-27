@@ -73,3 +73,5 @@ V0.1 workspaces migrate without throwing away authored Approach/Action reverses.
 ## Art provenance (v0.3)
 
 The static Mara, Knife Cultist, and Ash Hound sprites in `assets/revelation/actors/` are copied from the owner's private `BrianUrbanek/Revelation` repository with explicit permission to republish them in this public Lab. Browser presentation-only paths are defined in `src/ui/art.ts`. Game mechanics do not depend on these images. See `docs/Revelation_Mechanics_Lab_v0.3_Art_Integration.md`.
+
+The second art pass adds original Revelation `CardArt/Border.png`, `CardArt/background.jpg`, `Dice/die_alpha.png` and four `Icons/badge_*.png` images. They are presentation-only: dice values, payment validation, target selection and Operation drop targets remain ordinary accessible HTML controls. The warehouse source remains pending due to its size and GitHub connector binary transport limitation.

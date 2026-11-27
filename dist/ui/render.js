@@ -18,7 +18,7 @@ export function condStr(c) {
     }
 }
 const label = (text) => text[0]?.toUpperCase() + text.slice(1);
-import { actorArt, heroArt } from './art.js';
+import { actorArt, heroArt, approachEmblems } from './art.js';
 const portrait = (id) => actorArt[id] ?? './assets/portraits/cultist.svg';
 function dieView(d, selected, active, compact = false) {
     const valid = active && d.zone === 'Pool';
@@ -71,7 +71,7 @@ function approachCard(c, s, dice, selectedDice) {
         affordance = `<div class="operation-drop ${canDrop ? 'drop-target' : ''}" data-drop-operation="${esc(c.id)}"><small>${canDrop ? 'DROP A DIE HERE' : used >= operation.usesPerTurn ? 'EXHAUSTED' : 'WAITING FOR ROLL'}</small><button type="button" data-operation="${esc(c.id)}" ${!canDrop || !eligible ? 'disabled' : ''}>Use selected die</button></div>`;
     else if (c.action)
         affordance = `<button type="button" class="face-button" data-card="${esc(c.id)}" ${s.phase !== 'actions' ? 'disabled' : ''}>Prepare Action</button>`;
-    return `<article class="hand-card approach-hand ${chosen ? 'is-locked' : ''} ${!available ? 'unavailable' : ''} ${canDrop ? 'drop-target' : ''}" ${canDrop ? `data-drop-operation="${esc(c.id)}"` : ''}>${face}${affordance}</article>`;
+    return `<article class="hand-card approach-hand ${chosen ? 'is-locked' : ''} ${!available ? 'unavailable' : ''} ${canDrop ? 'drop-target' : ''}" ${canDrop ? `data-drop-operation="${esc(c.id)}"` : ''}>${approachEmblems[c.id] ? `<img class="approach-emblem" src="${esc(approachEmblems[c.id])}" alt="" aria-hidden="true"/>` : ''}${face}${affordance}</article>`;
 }
 function tacticCard(c, s, selected, staged) {
     const ready = s.phase === 'ready';

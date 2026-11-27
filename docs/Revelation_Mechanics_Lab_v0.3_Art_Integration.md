@@ -1,6 +1,6 @@
 # Revelation Mechanics Lab — v0.3 Art Integration
 
-Status: implementation in progress (Wave 1 committed separately from Wave 2)
+Status: Wave 1 and Wave 2 implemented; warehouse PNG outstanding
 Purpose: improve visual fidelity to Revelation while keeping the Lab deterministic and static.
 
 ## Wave 1: Battlefield
@@ -17,7 +17,20 @@ The original `assets/Backdrops/Warehouse 1.png` exists but is >2 MB and cannot c
 
 ## Wave 2: Cards and Dice
 
-Card art, die shell, and optional decorative emblems are copied as ordinary static assets into `assets/revelation`. The HTML components and pointer drag-and-drop remain authoritative for hit testing and text readability.
+The following original artwork is now copied into `assets/revelation/`:
+
+| Lab asset | Source asset | Use |
+|---|---|---|
+| `cards/border.png` | `assets/CardArt/Border.png` | CSS `border-image` frame for Approach, Operation, Tactic and Action cards |
+| `cards/parchment.jpg` | `assets/CardArt/background.jpg` | Subtle card texture beneath opaque dark text contrast overlay |
+| `dice/die-alpha.png` | `assets/Dice/die_alpha.png` | Decorative die shell on each DOM-controlled die; no changes to d10 success logic |
+| `icons/aggressive.png` | `assets/Icons/badge_red_claw.png` | Provisional Aggressive Approach icon |
+| `icons/cautious.png` | `assets/Icons/badge_blue_bat.png` | Provisional Cautious Approach icon |
+| `icons/guarded.png` | `assets/Icons/badge_grey_shield.png` | Provisional Guarded Approach icon |
+| `icons/methodical.png` | `assets/Icons/badge_white_eye.png` | Provisional Methodical Approach icon |
+
+The HTML components and pointer drag-and-drop remain authoritative for hit testing and text readability. Icons are provisional presentation assignments rather than a canonical taxonomy.
+
 
 ## Non-goals
 

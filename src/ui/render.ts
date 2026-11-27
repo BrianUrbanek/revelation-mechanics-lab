@@ -11,7 +11,7 @@ export function condStr(c:Condition):string{
   switch(c.kind){case 'always':return 'Always';case 'enemy_count_at_least':return `At least ${c.count} enemies`;case 'approach_grants_aspect':return `Approach grants ≥${c.amount} ${c.aspectId}`;case 'world_card_present':return `${c.worldId} present`;case 'world_counter_at_least':return `${c.worldId}: ≥${c.amount} ${c.counter}`;case 'all':return c.conditions.map(condStr).join(' AND ');case 'any':return c.conditions.map(condStr).join(' OR ');case 'not':return `NOT (${condStr(c.condition)})`}
 }
 const label=(text:string):string=>text[0]?.toUpperCase()+text.slice(1);
-import {actorArt,heroArt} from './art.js';
+import {actorArt,heroArt,approachEmblems} from './art.js';
 const portrait=(id:string):string=>actorArt[id]??'./assets/portraits/cultist.svg';
 function dieView(d:Die,selected:Set<string>,active:boolean,compact=false):string{
   const valid=active&&d.zone==='Pool';
@@ -60,7 +60,7 @@ function approachCard(c:CardDefinition,s:GameState,dice:Die[],selectedDice:Set<s
   else if(chosen)affordance='<div class="face-lock">COMMITTED</div>';
   else if(operation)affordance=`<div class="operation-drop ${canDrop?'drop-target':''}" data-drop-operation="${esc(c.id)}"><small>${canDrop?'DROP A DIE HERE':used>=operation.usesPerTurn?'EXHAUSTED':'WAITING FOR ROLL'}</small><button type="button" data-operation="${esc(c.id)}" ${!canDrop||!eligible?'disabled':''}>Use selected die</button></div>`;
   else if(c.action)affordance=`<button type="button" class="face-button" data-card="${esc(c.id)}" ${s.phase!=='actions'?'disabled':''}>Prepare Action</button>`;
-  return `<article class="hand-card approach-hand ${chosen?'is-locked':''} ${!available?'unavailable':''} ${canDrop?'drop-target':''}" ${canDrop?`data-drop-operation="${esc(c.id)}"`:''}>${face}${affordance}</article>`;
+  return `<article class="hand-card approach-hand ${chosen?'is-locked':''} ${!available?'unavailable':''} ${canDrop?'drop-target':''}" ${canDrop?`data-drop-operation="${esc(c.id)}"`:''}>${approachEmblems[c.id]?`<img class="approach-emblem" src="${esc(approachEmblems[c.id])}" alt="" aria-hidden="true"/>`: ''}${face}${affordance}</article>`;
 }
 function tacticCard(c:CardDefinition,s:GameState,selected:string|null,staged:Die[]):string{
   const ready=s.phase==='ready';const resolution=s.tactics.find(t=>t.cardId===c.id);

@@ -95,3 +95,32 @@
 @media(max-width:1200px){.battle-line{grid-template-columns:minmax(155px,200px) minmax(105px,1fr) minmax(320px,490px)}.actor-image{height:185px}.battle-actor.foe--hound{min-width:155px}}
 @media(max-width:950px){.battle-line{grid-template-columns:155px minmax(80px,1fr) minmax(270px,410px)}.actor-image{height:154px}.battle-actor.foe{min-width:115px}.battle-actor.foe--hound{min-width:135px}}
 @media(max-width:650px){.battle-line{display:flex;gap:8px;min-height:auto;align-items:stretch}.party-column{min-width:100px}.foe-column{min-width:210px}.actor-image{height:130px}.battle-actor.foe{min-width:92px}.battle-actor.foe--hound{min-width:118px}.actor-name{font-size:11px}}
+
+/* v0.3 / Wave 2: Revelation card surfaces, die shell and approach badges.
+   All drops and text remain DOM elements; the artwork cannot intercept pointer input. */
+.hand-card{
+  border:12px solid transparent;
+  border-image-source:url('./assets/revelation/cards/border.png');
+  border-image-slice:48 54 48 54;
+  border-image-width:15px;
+  border-image-repeat:stretch;
+  background:linear-gradient(155deg,#2c2020ea,#141824f3 75%),url('./assets/revelation/cards/parchment.jpg') center/cover;
+  isolation:isolate;
+}
+.hand-card.approach-hand{background:linear-gradient(155deg,#352421e8,#171c26ef 73%),url('./assets/revelation/cards/parchment.jpg') center/cover}
+.hand-card.tactic-hand{background:linear-gradient(155deg,#243345e8,#111d2aee 73%),url('./assets/revelation/cards/parchment.jpg') center/cover}
+.hand-card.approach-hand .approach-emblem{
+  position:absolute;right:7px;top:8px;width:43px;height:43px;object-fit:contain;
+  pointer-events:none;opacity:.78;z-index:0;filter:drop-shadow(0 3px 5px #0009)
+}
+.hand-card.approach-hand .approach-face,.hand-card.approach-hand .locked-face,.hand-card.approach-hand .operation-face{padding-right:33px}
+.physical-die{isolation:isolate}
+.physical-die::before{
+  content:'';position:absolute;inset:-8px;
+  background:url('./assets/revelation/dice/die-alpha.png') center 46% / 138% 138% no-repeat;
+  mix-blend-mode:multiply;opacity:.78;pointer-events:none;z-index:0
+}
+.physical-die > span{position:relative;z-index:1}
+.physical-die .die-id{position:absolute}
+.physical-die.compact::before{inset:-5px}
+@media(max-width:950px){.hand-card{border-width:10px;padding:10px}.hand-card.approach-hand .approach-emblem{width:33px;height:33px;right:3px;top:3px}.hand-card.approach-hand .approach-face,.hand-card.approach-hand .locked-face,.hand-card.approach-hand .operation-face{padding-right:17px}}
