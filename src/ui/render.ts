@@ -129,9 +129,8 @@ export function renderLab(s:GameState,w:Workspace,args:{selectedCard:string|null
   <section class="tabletop-battlefield" aria-label="Encounter battlefield"><div class="battlefield-header"><div><span>LOCATION 01 / THE SILENT WAREHOUSE</span><h3>${esc(w.encounter.name)}</h3></div><span>⌖ STATIC BATTLEBOARD</span></div>
     <div class="battle-line"><div class="party-column"><span class="battle-small-title">YOUR HOST</span><div class="battle-actor hero"><div class="actor-image"><img src="${heroArt}" alt="Mara Kincaid — Revelation idle pose with rifle"/></div>
     <div class="actor-name">Mara Kincaid</div><div class="actor-meters"><span>♥ ${s.player.hp}/${s.player.maxHp}</span><span>◇ ${s.player.defense} DEF</span></div><div class="meter"><i style="width:${100*s.player.hp/s.player.maxHp}%"></i></div></div></div>
-    <div class="battle-center"><span class="versus-mark">✧</span><div class="battle-clue"><strong>${s.player.clues}</strong><span>CLUES SECURED</span></div><div class="center-caption">${esc(w.encounter.description)}</div></div>
     <div class="foe-column"><span class="battle-small-title">THREATS · CLICK TO TARGET</span><div class="foe-row">${enemyPortrait(s,args.target)}</div></div></div>
-    <div class="world-lane"><div class="battle-small-title">WORLD CARDS · CLICK TO TARGET</div><div class="world-row">${worldCard(s,args.target)}</div></div>
+    <aside class="world-lane" aria-label="Clues and world cards"><div class="world-summary"><div class="world-clue-metric"><span>CLUES SECURED</span><strong>${s.player.clues}</strong></div><p>${esc(w.encounter.description)}</p></div><div class="battle-small-title">WORLD CARDS · CLICK TO TARGET</div><div class="world-row">${worldCard(s,args.target)}</div></aside>
   </section>
   <section class="tabletop-resource" aria-label="Resource pool"><div class="resource-left">${aspectRibbon(s,w)}${nativePowers(s,w)}</div>
     <div class="resource-right"><div class="ribbon-title"><span>⬡ DICE POOL</span><small>${availableDice.length} available · ${availableSuccesses(s)} successes · ${spent.length} spent</small></div>
@@ -139,8 +138,8 @@ export function renderLab(s:GameState,w:Workspace,args:{selectedCard:string|null
     ${spent.length?`<div class="spent-strip"><small>SPENT · still contributing Aspects</small>${spent.map(d=>dieView(d,args.selectedDice,false,true)).join('')}</div>`:''}
     <p class="resource-hint">Drag a die onto an Operation or Action card. For keyboard use, select an Action and click dice. Click a staged die to return it to the pool.</p></div></section>
   <section class="tabletop-dock" aria-label="Prepared Action">${paymentPanel(s,w,args.selectedCard,args.selectedDice,args.target)}</section>
-  <section class="tabletop-hand"><div class="hand-head"><div><p class="eyebrow">01 / NATIVE CARDS</p><h3>${ready?'Approach choices':'Unselected Approaches → Operations'}</h3></div><span>CHOOSE ONE · REPEAT FREELY</span></div>
-    <div class="approach-hand-row">${approaches.map(c=>approachCard(c,s,s.dice.filter(d=>d.zone==='Pool'),args.selectedDice)).join('')}</div>
+  <section class="tabletop-hand ${ready?'pre-roll':'action-phase'}"><div class="hand-head"><div><p class="eyebrow">01 / NATIVE CARDS</p><h3>${ready?'Approach choices':'Unselected Approaches → Operations · Tactics → Actions'}</h3></div><span>CHOOSE ONE · REPEAT FREELY</span></div>
+    <div class="approach-hand-row">${approaches.filter(c=>ready||c.id!==s.selectedApproachId).map(c=>approachCard(c,s,s.dice.filter(d=>d.zone==='Pool'),args.selectedDice)).join('')}</div>
     <div class="hand-head second"><div><p class="eyebrow">02 / SHARED CARDS</p><h3>${ready?'Tactics waiting to trigger':'Tactics → Actions'}</h3></div><span>${s.tactics.filter(t=>t.passed).length} TACTICS TRIGGERED</span></div>
     <div class="tactic-hand-row">${tactics.map(c=>tacticCard(c,s,args.selectedCard,args.selectedCard===c.id?staged:[])).join('')}</div></section>
     ${inspector(s,w)}<p class="tabletop-disclaimer">EXPERIMENTAL PROTOTYPE · Original Revelation character sprites · HP/defense simplification, not Godot wound/breach combat · All Aspect names provisional.</p></div>`;

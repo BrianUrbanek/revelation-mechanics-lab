@@ -75,3 +75,7 @@ V0.1 workspaces migrate without throwing away authored Approach/Action reverses.
 The static Mara, Knife Cultist, and Ash Hound sprites in `assets/revelation/actors/` are copied from the owner's private `BrianUrbanek/Revelation` repository with explicit permission to republish them in this public Lab. Browser presentation-only paths are defined in `src/ui/art.ts`. Game mechanics do not depend on these images. See `docs/Revelation_Mechanics_Lab_v0.3_Art_Integration.md`.
 
 The second art pass adds original Revelation `CardArt/Border.png`, `CardArt/background.jpg`, `Dice/die_alpha.png` and four `Icons/badge_*.png` images. They are presentation-only: dice values, payment validation, target selection and Operation drop targets remain ordinary accessible HTML controls. The warehouse source remains pending due to its size and GitHub connector binary transport limitation.
+
+## v0.4 compact tabletop layout
+
+At desktop widths the battlefield puts Mara and the two mirrored, targetable enemies in a compact shared scene. A side rail holds the clue counter and world cards; no empty combat-space column is reserved. Before the roll, choose among four Approaches with abbreviated Tactic previews. After the roll, the chosen Approach drops out of the hand and the three available Operations plus four Actions share one horizontal row. Dice, Aspects and native powers remain immediately above the hand. Narrow viewports use horizontal hand scrolling and a stacked world-card rail. All simulation rules, commands, validation, and replay semantics remain unchanged.

@@ -16,11 +16,16 @@ test('tabletop UI picks an Approach and rolls immediately, stages dice, plays an
   assert.match(root.innerHTML,/Tactics waiting to trigger/);
   assert.match(root.innerHTML,/assets\/revelation\/actors\/mara-idle.png/);
   assert.match(root.innerHTML,/Fragile Testimony/);
+  assert.match(root.innerHTML,/class="world-summary"/);
+  assert.doesNotMatch(root.innerHTML,/class="battle-center"/);
+  assert.match(root.innerHTML,/class="tabletop-hand pre-roll"/);
   assert.match(root.innerHTML,/assets\/revelation\/actors\/knife-cultist-idle.png/);
   assert.match(root.innerHTML,/assets\/revelation\/actors\/ash-hound-idle.png/);
   assert.match(root.innerHTML,/assets\/revelation\/icons\/aggressive.png/);
   click('choose','aggressive');
   assert.match(root.innerHTML,/Unselected Approaches → Operations/);
+  assert.match(root.innerHTML,/class="tabletop-hand action-phase"/);
+  assert.equal((root.innerHTML.match(/class="hand-card /g)||[]).length,7,'three Operations and four Actions are the only playable cards');
   assert.match(root.innerHTML,/Reassess/);
   assert.match(root.innerHTML,/data-drop-operation="cautious"/);
   assert.match(root.innerHTML,/data-die="d1"/);

@@ -124,3 +124,127 @@
 .physical-die .die-id{position:absolute}
 .physical-die.compact::before{inset:-5px}
 @media(max-width:950px){.hand-card{border-width:10px;padding:10px}.hand-card.approach-hand .approach-emblem{width:33px;height:33px;right:3px;top:3px}.hand-card.approach-hand .approach-face,.hand-card.approach-hand .locked-face,.hand-card.approach-hand .operation-face{padding-right:17px}}
+
+/* v0.4 — compact phase-aware tabletop layout. Presentation only; no simulation changes. */
+.tabletop-layout{padding:11px 0 17px;max-width:1600px}
+.tabletop-phase{min-height:47px;margin-bottom:9px}
+.tabletop-phase h2{font-size:22px;margin:0 0 2px}
+.tabletop-phase p:not(.eyebrow){font-size:11px}
+.tabletop-phase .eyebrow{font-size:9px;margin:0}
+.tabletop-battlefield{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,24%);grid-template-rows:auto auto}
+.battlefield-header{grid-column:1/-1;grid-row:1;padding:8px 13px 2px;z-index:1}
+.battlefield-header h3{font-size:16px;margin:2px 0}
+.battle-line{grid-column:1;grid-row:2;grid-template-columns:minmax(145px,180px) minmax(0,1fr);min-height:0;gap:12px;padding:1px 12px 9px;align-items:end}
+.party-column,.foe-column{min-width:0}
+.foe-row{justify-content:flex-end;align-items:end;gap:9px}
+.battle-small-title{font-size:8px;margin-bottom:4px}
+.battle-actor{padding:4px;max-width:none}
+.battle-actor.hero{max-width:none}
+.battle-actor.foe{max-width:190px;min-width:0;flex:1}
+.battle-actor.foe--hound{max-width:240px;min-width:0;flex:1.3}
+.actor-image{height:135px}
+.battle-actor.foe .actor-image img{transform:scaleX(-1)}
+.actor-name{font-size:12px;margin:3px 3px 0}
+.actor-meters{font-size:9px;margin:1px 3px}
+.meter{margin:3px;height:3px}
+.world-lane{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:4px;min-width:0;padding:7px 9px;border-top:0;border-left:1px solid #baac8a3c;background:#0d1820ba}
+.world-summary{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;border-bottom:1px solid #44515a;padding:0 1px 5px}
+.world-clue-metric{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.world-clue-metric span{font-size:9px;letter-spacing:.08em;font-weight:800;color:#c6a775}
+.world-clue-metric strong{font:600 22px var(--serif);color:#f1d2a2}
+.world-summary p{flex-basis:100%;font-size:9px;color:#9fadb3;line-height:1.3;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.world-row{display:flex;flex-direction:column;gap:6px;flex-wrap:nowrap;min-height:0;max-height:170px;overflow-y:auto}
+.world-row .battle-world{min-width:0;max-width:none;width:100%;min-height:56px;flex:none;gap:6px;padding:4px}
+.battle-world>img{width:51px;height:46px}
+.world-info{gap:2px;min-width:0}
+.world-info strong{font-size:12px}
+.world-info small{font-size:7px}
+.world-counters{font-size:9px}
+.tabletop-resource{grid-template-columns:minmax(0,1.17fr) minmax(0,1fr);gap:10px;margin-top:9px}
+.resource-left,.resource-right{padding:8px 10px}
+.ribbon-title{margin-bottom:5px;font-size:9px}
+.ribbon-title small{font-size:8px}
+.aspect-ribbon{gap:4px}
+.aspect-chip{padding:3px 5px;gap:4px}
+.aspect-chip i{width:18px;height:18px;font-size:12px}
+.aspect-chip b{font-size:12px}
+.aspect-chip span{font-size:9px}
+.native-powers{margin-top:7px}
+.power-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.native-power{padding:5px;gap:2px 5px}
+.native-power strong{font-size:11px}
+.native-power small,.native-power p{font-size:9px}
+.native-power p{margin:0}
+.native-power button{padding:2px;font-size:8px}
+.physical-dice-tray{min-height:70px;max-height:120px;padding:5px;gap:5px}
+.physical-die{width:49px;height:55px}
+.die-number{font-size:20px}
+.die-pips{font-size:9px}
+.spent-strip{gap:4px;margin-top:4px}
+.resource-hint{font-size:9px;margin:4px 0 0;line-height:1.2}
+.tabletop-dock{margin:8px 0;padding:6px 10px;min-height:50px}
+.payment-empty{min-height:40px}
+.payment-empty strong{font-size:13px}
+.payment-empty span{font-size:10px}
+.payment-live{gap:7px;grid-template-columns:160px minmax(120px,1fr) minmax(150px,1.4fr) auto}
+.payment-slot{min-height:42px}
+.tabletop-hand{margin-top:7px}
+.hand-head{margin-bottom:6px;padding-bottom:3px}
+.hand-head h3{font-size:15px}
+.hand-head .eyebrow{font-size:8px;margin-bottom:1px}
+.hand-head>span{font-size:8px}
+.tabletop-hand.pre-roll .approach-hand-row{gap:8px}
+.tabletop-hand.pre-roll .hand-card.approach-hand{min-height:133px;height:133px;padding:8px;border-width:8px}
+.tabletop-hand.pre-roll .hand-card.approach-hand h4{font-size:16px;margin:2px 0 5px}
+.tabletop-hand.pre-roll .aspect-grants{margin:3px 0;font-size:10px}
+.tabletop-hand.pre-roll .dice-recipe{font-size:11px}
+.tabletop-hand.pre-roll .hand-head.second{margin-top:7px}
+.tabletop-hand.pre-roll .tactic-hand-row{gap:8px}
+.tabletop-hand.pre-roll .hand-card.tactic-hand{min-height:69px;height:69px;padding:5px 8px;border-width:5px}
+.tabletop-hand.pre-roll .tactic-hand .face-kicker,.tabletop-hand.pre-roll .tactic-hand .face-lock{display:none}
+.tabletop-hand.pre-roll .tactic-hand h4{font-size:13px;margin:0 0 2px}
+.tabletop-hand.pre-roll .tactic-hand p{font-size:9px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabletop-hand.pre-roll .tactic-dice{padding:0;font-size:10px}
+.tabletop-hand.action-phase{display:grid;grid-template-columns:repeat(7,minmax(147px,1fr));gap:7px;overflow-x:auto;align-items:stretch}
+.tabletop-hand.action-phase .hand-head{grid-column:1/-1;margin:0;padding:0 0 3px}
+.tabletop-hand.action-phase .hand-head.second{display:none}
+.tabletop-hand.action-phase .approach-hand-row,.tabletop-hand.action-phase .tactic-hand-row{display:contents}
+.tabletop-hand.action-phase .hand-card{height:177px;min-height:177px;padding:6px 7px;border-width:7px}
+.tabletop-hand.action-phase .hand-card h4{font-size:14px;margin:3px 0 4px}
+.tabletop-hand.action-phase .hand-card p{font-size:10px;line-height:1.3;margin:2px 0 5px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.tabletop-hand.action-phase .face-kicker{font-size:8px;letter-spacing:.07em}
+.tabletop-hand.action-phase .operation-symbol{display:none}
+.tabletop-hand.action-phase .operation-face small{font-size:8px}
+.tabletop-hand.action-phase .action-card-cost{font-size:10px}
+.tabletop-hand.action-phase .face-button,.tabletop-hand.action-phase .face-lock{padding:4px;font-size:9px}
+.tabletop-hand.action-phase .operation-drop,.tabletop-hand.action-phase .face-drop{padding:3px 4px;margin:4px 0 2px;font-size:8px;min-height:0}
+.tabletop-hand.action-phase .operation-drop small{font-size:8px;margin:0 0 2px}
+.tabletop-hand.action-phase .operation-drop button{font-size:9px;padding:3px}
+.tabletop-hand.action-phase .hand-card.approach-hand .approach-emblem{width:29px;height:29px}
+.tabletop-inspector{margin-top:10px}
+.tabletop-inspector summary{padding:8px;font-size:10px}
+.tabletop-disclaimer{margin:8px 0 3px;font-size:8px}
+@media(max-width:1120px){
+  .tabletop-battlefield{grid-template-columns:minmax(0,1fr)}
+  .battlefield-header{grid-column:1}
+  .battle-line{grid-column:1;grid-row:2}
+  .world-lane{grid-column:1;grid-row:3;border-left:0;border-top:1px solid #baac8a3c}
+  .world-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:none}
+  .tabletop-resource{grid-template-columns:1fr}
+  .tabletop-hand.action-phase{grid-template-columns:repeat(7,minmax(155px,1fr))}
+  .tabletop-hand.pre-roll .approach-hand-row,.tabletop-hand.pre-roll .tactic-hand-row{grid-template-columns:repeat(4,minmax(125px,1fr));overflow-x:auto}
+}
+@media(max-width:650px){
+  .tabletop-layout{padding-top:6px}
+  .tabletop-phase{gap:5px}
+  .battle-line{display:flex;align-items:end;min-height:0;flex-wrap:wrap;gap:6px}
+  .party-column{flex:1;min-width:95px}
+  .foe-column{flex:2;min-width:215px}
+  .foe-row{gap:5px}
+  .actor-image{height:100px}
+  .world-row{grid-template-columns:1fr}
+  .tabletop-hand.pre-roll .approach-hand-row,.tabletop-hand.pre-roll .tactic-hand-row{display:flex;overflow-x:auto}
+  .tabletop-hand.pre-roll .hand-card{flex:0 0 150px}
+  .tabletop-hand.action-phase{grid-template-columns:repeat(7,minmax(150px,1fr))}
+  .payment-live{grid-template-columns:1fr 1fr}
+}
