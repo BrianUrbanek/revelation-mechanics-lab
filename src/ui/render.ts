@@ -11,7 +11,8 @@ export function condStr(c:Condition):string{
   switch(c.kind){case 'always':return 'Always';case 'enemy_count_at_least':return `At least ${c.count} enemies`;case 'approach_grants_aspect':return `Approach grants ≥${c.amount} ${c.aspectId}`;case 'world_card_present':return `${c.worldId} present`;case 'world_counter_at_least':return `${c.worldId}: ≥${c.amount} ${c.counter}`;case 'all':return c.conditions.map(condStr).join(' AND ');case 'any':return c.conditions.map(condStr).join(' OR ');case 'not':return `NOT (${condStr(c.condition)})`}
 }
 const label=(text:string):string=>text[0]?.toUpperCase()+text.slice(1);
-const portrait=(id:string):string=>`./assets/portraits/${id==='hound'?'ash-hound':id==='cultist'?'cultist':'mara'}.svg`;
+import {actorArt,heroArt} from './art.js';
+const portrait=(id:string):string=>actorArt[id]??'./assets/portraits/cultist.svg';
 function dieView(d:Die,selected:Set<string>,active:boolean,compact=false):string{
   const valid=active&&d.zone==='Pool';
   return `<button type="button" class="physical-die ${esc(d.color)} ${selected.has(d.id)?'is-staged':''} ${d.zone!=='Pool'?'is-spent':''} ${compact?'compact':''}"
@@ -24,7 +25,7 @@ function dieView(d:Die,selected:Set<string>,active:boolean,compact=false):string
 function enemyPortrait(s:GameState,target:string|null):string{
   return s.actors.map(a=>{
     const dead=a.hpCurrent<=0;
-    return `<button type="button" class="battle-actor foe ${dead?'fallen':''} ${target===a.id?'targeted':''}" data-target="${esc(a.id)}" ${dead?'disabled':''} title="Target ${esc(a.name)}">
+    return `<button type="button" class="battle-actor foe foe--${esc(a.id)} ${dead?'fallen':''} ${target===a.id?'targeted':''}" data-target="${esc(a.id)}" ${dead?'disabled':''} title="Target ${esc(a.name)}">
       <div class="actor-image"><img src="${portrait(a.id)}" alt="${esc(a.name)} portrait" loading="eager"/></div>
       <div class="actor-name">${esc(a.name)}</div><div class="actor-meters"><span>${a.hpCurrent}/${a.hp} HP</span><span>⚔ ${a.intentDamage}</span></div>
       <div class="meter"><i style="width:${100*a.hpCurrent/a.hp}%"></i></div>${a.tags.includes('suppressed')?'<small class="actor-status">SUPPRESSED</small>':''}
@@ -126,7 +127,7 @@ export function renderLab(s:GameState,w:Workspace,args:{selectedCard:string|null
     ${s.phase==='pool_ready'?'<button class="primary" data-roll>Roll dice</button>':''}
     ${s.phase==='actions'?'<button class="primary" data-end-turn>End Turn →</button>':''}</div></div>
   <section class="tabletop-battlefield" aria-label="Encounter battlefield"><div class="battlefield-header"><div><span>LOCATION 01 / THE SILENT WAREHOUSE</span><h3>${esc(w.encounter.name)}</h3></div><span>⌖ STATIC BATTLEBOARD</span></div>
-    <div class="battle-line"><div class="party-column"><span class="battle-small-title">YOUR HOST</span><div class="battle-actor hero"><div class="actor-image"><img src="./assets/portraits/mara.svg" alt="Mara Kincaid — red-haired armed investigator"/></div>
+    <div class="battle-line"><div class="party-column"><span class="battle-small-title">YOUR HOST</span><div class="battle-actor hero"><div class="actor-image"><img src="${heroArt}" alt="Mara Kincaid — Revelation idle pose with rifle"/></div>
     <div class="actor-name">Mara Kincaid</div><div class="actor-meters"><span>♥ ${s.player.hp}/${s.player.maxHp}</span><span>◇ ${s.player.defense} DEF</span></div><div class="meter"><i style="width:${100*s.player.hp/s.player.maxHp}%"></i></div></div></div>
     <div class="battle-center"><span class="versus-mark">✧</span><div class="battle-clue"><strong>${s.player.clues}</strong><span>CLUES SECURED</span></div><div class="center-caption">${esc(w.encounter.description)}</div></div>
     <div class="foe-column"><span class="battle-small-title">THREATS · CLICK TO TARGET</span><div class="foe-row">${enemyPortrait(s,args.target)}</div></div></div>
@@ -142,5 +143,5 @@ export function renderLab(s:GameState,w:Workspace,args:{selectedCard:string|null
     <div class="approach-hand-row">${approaches.map(c=>approachCard(c,s,s.dice.filter(d=>d.zone==='Pool'),args.selectedDice)).join('')}</div>
     <div class="hand-head second"><div><p class="eyebrow">02 / SHARED CARDS</p><h3>${ready?'Tactics waiting to trigger':'Tactics → Actions'}</h3></div><span>${s.tactics.filter(t=>t.passed).length} TACTICS TRIGGERED</span></div>
     <div class="tactic-hand-row">${tactics.map(c=>tacticCard(c,s,args.selectedCard,args.selectedCard===c.id?staged:[])).join('')}</div></section>
-    ${inspector(s,w)}<p class="tabletop-disclaimer">EXPERIMENTAL PROTOTYPE · Static placeholder portraits · HP/defense simplification, not Godot wound/breach combat · All Aspect names provisional.</p></div>`;
+    ${inspector(s,w)}<p class="tabletop-disclaimer">EXPERIMENTAL PROTOTYPE · Original Revelation character sprites · HP/defense simplification, not Godot wound/breach combat · All Aspect names provisional.</p></div>`;
 }

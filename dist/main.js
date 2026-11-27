@@ -44,7 +44,7 @@ function frame(content) {
     return `<header class="site-header"><div class="site-brand"><div class="brand-mark">R<span>✧</span></div><div><p class="eyebrow">REVELATION / EXPERIMENTAL</p><strong>MECHANICS LAB</strong></div></div>
     <nav><button data-view="lab" class="nav-link ${view === 'lab' ? 'active' : ''}">Workbench</button><button data-view="editor" class="nav-link ${view === 'editor' ? 'active' : ''}">Card authoring</button><button data-view="about" class="nav-link ${view === 'about' ? 'active' : ''}">Notes & scope</button></nav>
     <div class="header-actions"><button class="quiet" data-verify title="Replay all commands against the same seed and definitions">✓ Verify replay</button><button class="quiet" data-export>↓ Export replay</button><button class="quiet" data-import>↑ Import</button><input id="import-input" type="file" accept=".json,application/json" hidden/></div>
-  </header><div class="app-content"><div class="project-strip"><div><span class="status-dot"></span><span>TABLETOP / V0.2</span><span class="strip-divider">·</span><span>LOCAL-FIRST DESIGN EXPERIMENT</span></div>
+  </header><div class="app-content"><div class="project-strip"><div><span class="status-dot"></span><span>TABLETOP / V0.3</span><span class="strip-divider">·</span><span>LOCAL-FIRST DESIGN EXPERIMENT</span></div>
    <div class="strip-actions"><label class="seed-entry">SEED <input id="seed-input" type="number" min="1" value="${session.seed}"/></label><button class="quiet" data-restart>↻ Restart</button></div></div>
    ${session.notice ? `<div class="notice"><span>✳</span><div>${esc(session.notice)}</div><button data-dismiss aria-label="Dismiss">×</button></div>` : ''}
    ${content}

@@ -14,8 +14,10 @@ test('tabletop UI picks an Approach and rolls immediately, stages dice, plays an
   };
   assert.match(root.innerHTML,/Choose your approach/);
   assert.match(root.innerHTML,/Tactics waiting to trigger/);
-  assert.match(root.innerHTML,/assets\/portraits\/mara.svg/);
+  assert.match(root.innerHTML,/assets\/revelation\/actors\/mara-idle.png/);
   assert.match(root.innerHTML,/Fragile Testimony/);
+  assert.match(root.innerHTML,/assets\/revelation\/actors\/knife-cultist-idle.png/);
+  assert.match(root.innerHTML,/assets\/revelation\/actors\/ash-hound-idle.png/);
   click('choose','aggressive');
   assert.match(root.innerHTML,/Unselected Approaches → Operations/);
   assert.match(root.innerHTML,/Reassess/);

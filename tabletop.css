@@ -77,3 +77,21 @@
 @media(max-width:1200px){.battle-line{grid-template-columns:minmax(150px,180px) minmax(140px,1fr) minmax(270px,380px)}.actor-image{height:133px}.payment-live{grid-template-columns:minmax(120px,1fr) 1fr 1fr}.payment-live .execute-button{grid-column:3}.resource-left .power-row{grid-template-columns:1fr}.resource-right{min-width:0}}
 @media(max-width:950px){.tabletop-resource{grid-template-columns:1fr}.battle-line{grid-template-columns:160px 1fr 300px;gap:8px}.center-caption{display:none}.foe-row{gap:7px}.battle-actor.foe{min-width:110px}.actor-image{height:120px}.approach-hand-row,.tactic-hand-row{gap:8px}.hand-card{padding:9px}.hand-card h4{font-size:14px}.inspector-columns{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:650px){.tabletop-phase{flex-direction:column;align-items:flex-start}.battle-line{display:flex;flex-wrap:wrap;align-items:stretch}.party-column{flex:1;min-width:115px}.foe-column{flex:2;min-width:230px}.battle-center{display:none}.actor-image{height:100px}.actor-name{font-size:11px}.actor-meters{font-size:9px}.foe-row{align-items:stretch}.battle-actor.foe{min-width:105px}.world-row{flex-direction:column}.battle-world{min-width:0;max-width:none}.aspect-ribbon{grid-template-columns:repeat(2,minmax(0,1fr))}.power-row{grid-template-columns:1fr}.approach-hand-row,.tactic-hand-row{grid-template-columns:repeat(2,minmax(0,1fr))}.hand-card{min-height:177px}.payment-live{grid-template-columns:1fr 1fr}.payment-live .execute-button{grid-column:1/-1}.payment-empty{flex-direction:column;align-items:flex-start}.tabletop-phase h2{font-size:21px}.hand-head h3{font-size:16px}.hand-head>span{display:none}.inspector-columns{grid-template-columns:1fr}.tabletop-disclaimer{font-size:9px}}
+
+/* v0.3 / Wave 1: original Revelation silhouettes instead of cropped placeholder portraits. */
+.tabletop-battlefield{background:radial-gradient(ellipse at 50% 95%,#ad8d5841,transparent 56%),radial-gradient(ellipse at 78% 18%,#39424580,transparent 58%),linear-gradient(160deg,#273036,#101820 60%,#0c141b);isolation:isolate}
+.tabletop-battlefield::before{opacity:.12;background:repeating-linear-gradient(90deg,transparent 0 94px,#c3b39426 95px 97px),linear-gradient(180deg,#0000 42%,#3b2e2045 93%)}
+.battle-line{grid-template-columns:minmax(190px,240px) minmax(120px,1fr) minmax(390px,620px);min-height:330px;align-items:end;gap:14px}
+.foe-row{align-items:end}
+.battle-actor{background:linear-gradient(180deg,#1b25270d 5%,#10182045 60%,#121922ee 86%);border-color:#6d756c90;backdrop-filter:blur(2px)}
+.battle-actor.hero{max-width:240px}
+.battle-actor.foe{max-width:280px;min-width:155px}
+.battle-actor.foe--hound{flex:1.5;max-width:330px;min-width:190px}
+.actor-image{height:222px;overflow:visible;background:radial-gradient(ellipse at 50% 91%,#a59a7558,transparent 58%);display:flex;justify-content:center;align-items:flex-end;isolation:isolate}
+.actor-image::after{content:'';position:absolute;left:9%;right:9%;bottom:1px;height:14px;border-radius:50%;background:#0009;filter:blur(6px);z-index:-1}
+.actor-image img{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 7px 5px #000b)}
+.battle-actor.foe--hound .actor-image img{max-width:100%;object-position:center bottom}
+.actor-name,.actor-meters,.meter{position:relative;z-index:1}
+@media(max-width:1200px){.battle-line{grid-template-columns:minmax(155px,200px) minmax(105px,1fr) minmax(320px,490px)}.actor-image{height:185px}.battle-actor.foe--hound{min-width:155px}}
+@media(max-width:950px){.battle-line{grid-template-columns:155px minmax(80px,1fr) minmax(270px,410px)}.actor-image{height:154px}.battle-actor.foe{min-width:115px}.battle-actor.foe--hound{min-width:135px}}
+@media(max-width:650px){.battle-line{display:flex;gap:8px;min-height:auto;align-items:stretch}.party-column{min-width:100px}.foe-column{min-width:210px}.actor-image{height:130px}.battle-actor.foe{min-width:92px}.battle-actor.foe--hound{min-width:118px}.actor-name{font-size:11px}}
