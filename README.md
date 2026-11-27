@@ -79,3 +79,7 @@ The second art pass adds original Revelation `CardArt/Border.png`, `CardArt/back
 ## v0.4 compact tabletop layout
 
 At desktop widths the battlefield puts Mara and the two mirrored, targetable enemies in a compact shared scene. A side rail holds the clue counter and world cards; no empty combat-space column is reserved. Before the roll, choose among four Approaches with abbreviated Tactic previews. After the roll, the chosen Approach drops out of the hand and the three available Operations plus four Actions share one horizontal row. Dice, Aspects and native powers remain immediately above the hand. Narrow viewports use horizontal hand scrolling and a stacked world-card rail. All simulation rules, commands, validation, and replay semantics remain unchanged.
+
+## v0.4.1 screen-fit polish
+
+At desktop widths the combatants are grouped tightly together instead of being pushed to opposite edges of the battlefield. The selected Approach and its guaranteed Aspects appear beside the turn buttons after the roll. When no Action is prepared, the payment dock shrinks to a concise status line; selecting an Action expands it again. Dice results receive higher-contrast labels. Pre-roll Tactics now display as compact text summaries without the oversized ornate frame, and short-height desktop viewports use tighter site chrome, world cards, and battlefield spacing. Rules and replay remain unchanged.

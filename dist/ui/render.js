@@ -137,7 +137,7 @@ export function renderLab(s, w, args) {
     const spent = s.dice.filter(d => d.zone === 'Spent');
     return `<div class="tabletop-layout"><div class="tabletop-phase"><div><p class="eyebrow">ENCOUNTER / TURN ${s.turn} / ${esc(s.phase.replaceAll('_', ' '))}</p>
     <h2>${ready ? 'Choose your approach' : s.phase === 'actions' ? 'Make your move' : 'Preparing your turn'}</h2><p>${ready ? 'Choose a style of play. Other Approaches become Operations; Tactics become Actions.' : 'Drag individual dice into Actions or Operations. Dice used for payment still count toward Aspects.'}</p></div>
-    <div class="turn-buttons"><button class="secondary" data-refresh ${!['ready', 'actions'].includes(s.phase) || s.actionsPlayed > 0 ? 'disabled' : ''}>Refresh</button>
+    <div class="turn-buttons">${s.selectedApproachId?`<div class="current-approach" aria-label="Current Approach"><span>APPROACH</span><strong>${esc(w.cards.find(c=>c.id===s.selectedApproachId)?.name??'Unknown')}</strong><small>${esc(grantsStr(w.cards.find(c=>c.id===s.selectedApproachId)?.approach?.aspectGrants))}</small></div>`:''}<button class="secondary" data-refresh ${!['ready', 'actions'].includes(s.phase) || s.actionsPlayed > 0 ? 'disabled' : ''}>Refresh</button>
     ${s.phase === 'pre_roll_committed' ? '<button class="primary" data-resolve-tactics>Evaluate Tactics</button>' : ''}
     ${s.phase === 'pool_ready' ? '<button class="primary" data-roll>Roll dice</button>' : ''}
     ${s.phase === 'actions' ? '<button class="primary" data-end-turn>End Turn →</button>' : ''}</div></div>
@@ -152,7 +152,7 @@ export function renderLab(s, w, args) {
     <div class="physical-dice-tray">${availableDice.length ? availableDice.map(d => dieView(d, args.selectedDice, s.phase === 'actions')).join('') : `<span class="dice-placeholder">${ready ? 'Select an Approach to roll dice.' : 'No dice available. You may still use native powers.'}</span>`}</div>
     ${spent.length ? `<div class="spent-strip"><small>SPENT · still contributing Aspects</small>${spent.map(d => dieView(d, args.selectedDice, false, true)).join('')}</div>` : ''}
     <p class="resource-hint">Drag a die onto an Operation or Action card. For keyboard use, select an Action and click dice. Click a staged die to return it to the pool.</p></div></section>
-  <section class="tabletop-dock" aria-label="Prepared Action">${paymentPanel(s, w, args.selectedCard, args.selectedDice, args.target)}</section>
+  <section class="tabletop-dock ${!args.selectedCard?'is-idle':''}" aria-label="Prepared Action">${paymentPanel(s, w, args.selectedCard, args.selectedDice, args.target)}</section>
   <section class="tabletop-hand ${ready?'pre-roll':'action-phase'}"><div class="hand-head"><div><p class="eyebrow">01 / NATIVE CARDS</p><h3>${ready ? 'Approach choices' : 'Unselected Approaches → Operations · Tactics → Actions'}</h3></div><span>CHOOSE ONE · REPEAT FREELY</span></div>
     <div class="approach-hand-row">${approaches.filter(c=>ready||c.id!==s.selectedApproachId).map(c=>approachCard(c, s, s.dice.filter(d => d.zone === 'Pool'), args.selectedDice)).join('')}</div>
     <div class="hand-head second"><div><p class="eyebrow">02 / SHARED CARDS</p><h3>${ready ? 'Tactics waiting to trigger' : 'Tactics → Actions'}</h3></div><span>${s.tactics.filter(t => t.passed).length} TACTICS TRIGGERED</span></div>

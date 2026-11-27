@@ -248,3 +248,92 @@
   .tabletop-hand.action-phase{grid-template-columns:repeat(7,minmax(150px,1fr))}
   .payment-live{grid-template-columns:1fr 1fr}
 }
+
+/* v0.4.1 — screen-fit and interaction polish. No rules or command changes. */
+.battle-line{
+  display:flex;
+  justify-content:center;
+  align-items:flex-end;
+  gap:12px;
+}
+.party-column{flex:0 0 158px;min-width:0}
+.foe-column{flex:0 1 410px;min-width:0}
+.foe-row{justify-content:flex-start;gap:8px}
+.battle-actor.hero{width:100%;max-width:none}
+.battle-actor.foe{flex:1 1 0;min-width:0;max-width:none}
+.battle-actor.foe--hound{flex:1.35 1 0;min-width:0;max-width:none}
+.current-approach{display:flex;align-items:center;gap:7px;min-height:29px;padding:4px 9px;border:1px solid #69573b;background:#2e2925;border-radius:5px;white-space:nowrap}
+.current-approach span{font-size:8px;letter-spacing:.1em;font-weight:800;color:#bba37f}
+.current-approach strong{font:600 14px var(--serif);color:#f1d2a2}
+.current-approach small{font-size:10px;color:#dac39d}
+.tabletop-dock.is-idle{padding:4px 10px;min-height:0;margin:5px 0}
+.tabletop-dock.is-idle .payment-empty{min-height:22px;gap:12px}
+.tabletop-dock.is-idle .payment-empty strong{font-size:12px;white-space:nowrap}
+.tabletop-dock.is-idle .payment-empty span{max-width:none;font-size:10px}
+.physical-die .die-number{
+  display:grid;
+  place-items:center;
+  min-width:27px;
+  min-height:25px;
+  padding:0 3px;
+  font-size:19px;
+  font-weight:800;
+  color:#fff5dd;
+  background:#121c27df;
+  border:1px solid #f0dec5b8;
+  border-radius:6px;
+  box-shadow:0 2px 5px #0008;
+  text-shadow:0 1px 2px #000;
+}
+.physical-die .die-pips{color:#fff8e8;background:#101722c9;padding:0 4px;border-radius:4px;font-weight:800}
+.physical-die.compact .die-number{min-width:21px;min-height:20px;font-size:13px}
+.tabletop-hand.pre-roll .hand-card.tactic-hand{
+  background:linear-gradient(120deg,#203243,#141e2a);
+  border:1px solid #496078;
+  border-left:3px solid #9aacc1;
+  border-radius:5px;
+  min-height:61px;
+  height:61px;
+  padding:6px 10px;
+}
+.tabletop-hand.pre-roll .tactic-hand h4{font-size:13px;margin:0 0 2px}
+.tabletop-hand.pre-roll .tactic-hand p{font-size:10px}
+.tabletop-hand.pre-roll .tactic-dice{font-size:10px}
+@media(min-width:1121px) and (max-height:980px){
+  .site-header{height:65px}
+  .project-strip{height:40px}
+  .tabletop-layout{padding-top:7px}
+  .tabletop-phase{margin-bottom:6px;min-height:40px}
+  .tabletop-phase h2{font-size:20px}
+  .battlefield-header{padding:6px 12px 0}
+  .battlefield-header h3{font-size:15px}
+  .battle-line{padding-bottom:5px}
+  .actor-image{height:118px}
+  .world-lane{padding:4px 8px;gap:3px}
+  .world-summary{padding-bottom:3px}
+  .world-summary p{-webkit-line-clamp:1}
+  .world-row{gap:4px}
+  .world-row .battle-world{min-height:49px;padding:3px}
+  .battle-world>img{width:44px;height:42px}
+  .world-info{gap:1px}
+  .tabletop-resource{margin-top:7px}
+  .resource-left,.resource-right{padding:7px 9px}
+  .tabletop-hand{margin-top:5px}
+  .tabletop-hand.action-phase .hand-card{height:173px;min-height:173px}
+  .tabletop-hand.pre-roll .hand-card.approach-hand{height:129px;min-height:129px}
+  .tabletop-inspector{margin-top:7px}
+}
+@media(max-width:1120px){
+  .party-column{flex:0 0 145px}
+  .foe-column{flex:0 1 390px}
+  .current-approach small{display:none}
+}
+@media(max-width:650px){
+  .battle-line{justify-content:flex-start;flex-wrap:wrap}
+  .party-column{flex:0 0 110px}
+  .foe-column{flex:1 1 220px}
+  .current-approach{gap:5px;padding:3px 6px}
+  .turn-buttons{flex-wrap:wrap}
+  .tabletop-dock.is-idle .payment-empty{align-items:start;flex-wrap:wrap}
+  .tabletop-dock.is-idle .payment-empty strong{white-space:normal}
+}
