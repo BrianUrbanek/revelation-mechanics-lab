@@ -20,7 +20,7 @@ function defaultTarget(c:CardDefinition):string|null{
   return source&&'worldId' in source?source.worldId:session.state.world.find(x=>!x.expired)?.id??null;
 }
 function cmd(c:Command):void{
-  if(session.command(c)){selectedDice=new Set();if(c.type==='CHOOSE_APPROACH'||c.type==='END_TURN'||c.type==='REFRESH'){selectedCard=null;targetId=null;}}
+  if(session.command(c)){selectedDice=new Set();if(c.type==='CHOOSE_APPROACH'||c.type==='END_TURN'||c.type==='REFRESH'||c.type==='PLAY_ACTION'){selectedCard=null;targetId=null;}}
   render();
 }
 function download(name:string,data:unknown):void{
@@ -31,7 +31,7 @@ function frame(content:string):string{
   return `<header class="site-header"><div class="site-brand"><div class="brand-mark">R<span>✧</span></div><div><p class="eyebrow">REVELATION / EXPERIMENTAL</p><strong>MECHANICS LAB</strong></div></div>
     <nav><button data-view="lab" class="nav-link ${view==='lab'?'active':''}">Workbench</button><button data-view="editor" class="nav-link ${view==='editor'?'active':''}">Card authoring</button><button data-view="about" class="nav-link ${view==='about'?'active':''}">Notes & scope</button></nav>
     <div class="header-actions"><button class="quiet" data-verify title="Replay all commands against the same seed and definitions">✓ Verify replay</button><button class="quiet" data-export>↓ Export replay</button><button class="quiet" data-import>↑ Import</button><input id="import-input" type="file" accept=".json,application/json" hidden/></div>
-  </header><div class="app-content"><div class="project-strip"><div><span class="status-dot"></span><span>TABLETOP / V0.4.1</span><span class="strip-divider">·</span><span>LOCAL-FIRST DESIGN EXPERIMENT</span></div>
+  </header><div class="app-content"><div class="project-strip"><div><span class="status-dot"></span><span>TABLETOP / V0.4.2</span><span class="strip-divider">·</span><span>LOCAL-FIRST DESIGN EXPERIMENT</span></div>
    <div class="strip-actions"><label class="seed-entry">SEED <input id="seed-input" type="number" min="1" value="${session.seed}"/></label><button class="quiet" data-restart>↻ Restart</button></div></div>
    ${session.notice?`<div class="notice"><span>✳</span><div>${esc(session.notice)}</div><button data-dismiss aria-label="Dismiss">×</button></div>`:''}
    ${content}
@@ -166,7 +166,7 @@ root.addEventListener('click',(event)=>{
     if(selectedCard!==id)selectedDice.clear();
     selectedCard=id;targetId=defaultTarget(c);render();return;
   }
-  if(el.hasAttribute('data-clear-card')){selectedCard=null;selectedDice.clear();render();return;}
+  if(el.hasAttribute('data-clear-card')){selectedCard=null;selectedDice.clear();targetId=null;render();return;}
   if(el.hasAttribute('data-clear-dice')){selectedDice.clear();render();return;}
   if(el.hasAttribute('data-unstage-die')){selectedDice.delete(attr('unstage-die')!);render();return;}
   if(el.hasAttribute('data-target')){targetId=attr('target')!;render();return;}
@@ -195,6 +195,7 @@ root.addEventListener('click',(event)=>{
   if(el.hasAttribute('data-apply-workspace')){try{if(session.adopt(JSON.parse(inputValue('workspace-json'))))render();else showEditorError(session.notice);}catch(ex){showEditorError(ex instanceof Error?ex.message:String(ex))}return;}
   if(el.hasAttribute('data-download-workspace')){download('revelation-workspace-v0.json',session.workspace);return;}
 });
+root.addEventListener('keydown',(event)=>{if((event as KeyboardEvent).key==='Escape'&&selectedCard){selectedCard=null;selectedDice.clear();targetId=null;render();}});
 /** Pointer-based tabletop drag/drop; click-to-select remains available for accessibility. */
 type DragIntent={dieId:string;startX:number;startY:number;ghost:HTMLElement|null;hover:HTMLElement|null;moved:boolean};
 let drag:DragIntent|null=null;

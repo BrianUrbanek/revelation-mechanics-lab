@@ -23,6 +23,7 @@ test('pointer drag stages an Action payment without spending and can transmute a
   drag('d1',{dropAction:'momentum'});
   assert.match(root.innerHTML,/d1 · basic 7/); // staged, not committed
   assert.match(root.innerHTML,/1 \/ 1 successes staged/);
+  assert.match(root.innerHTML,/class="action-drawer"/);
   assert.doesNotMatch(root.innerHTML,/Spent · Approach: aggressive/);
   click('unstage-die','d1');assert.match(root.innerHTML,/0 \/ 1 successes staged/);
   drag('d1',{dropOperation:'guarded'});
@@ -33,5 +34,6 @@ test('pointer drag stages an Action payment without spending and can transmute a
   click('card','momentum');click('auto-pay');click('target','hound');click('execute');
   assert.match(root.innerHTML,/Ash Hound/);
   assert.match(root.innerHTML,/3\/4 HP/);
+  assert.doesNotMatch(root.innerHTML,/class="action-drawer"/);
   click('verify');assert.match(root.innerHTML,/Replay verified/);
 });

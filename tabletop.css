@@ -337,3 +337,37 @@
   .tabletop-dock.is-idle .payment-empty{align-items:start;flex-wrap:wrap}
   .tabletop-dock.is-idle .payment-empty strong{white-space:normal}
 }
+
+/* v0.4.2 — contextual payment side drawer, replacing the permanent dock.
+   Non-modal and above the upper battlefield, so dice and cards remain usable. */
+.action-drawer{
+  position:fixed;
+  z-index:90;
+  top:clamp(110px,14vh,147px);
+  right:max(12px,calc((100vw - 1640px)/2));
+  width:min(350px,calc(100vw - 24px));
+  max-height:min(278px,calc(100dvh - 126px));
+  overflow-y:auto;
+  padding:10px 12px 12px;
+  border:1px solid #d4ae76;
+  border-radius:8px;
+  background:linear-gradient(155deg,#303138f8,#111d2bf9 78%);
+  box-shadow:0 16px 45px #000d,0 0 0 1px #f1cd8533 inset;
+  color:#e9e1d4;
+}
+.drawer-kicker{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #665943;color:#e4c69a;font-size:9px;letter-spacing:.12em;font-weight:800}
+.drawer-kicker span{color:#aab1b7;font-size:8px;letter-spacing:.03em}
+.action-drawer .payment-live{display:flex;flex-direction:column;align-items:stretch;gap:7px}
+.action-drawer .payment-top{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
+.action-drawer .payment-top strong{font-size:16px}
+.action-drawer .payment-top small{font-size:8px}
+.action-drawer .payment-info{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:7px}
+.action-drawer .payment-info button{flex:none}
+.action-drawer .payment-slot{min-height:34px;max-height:85px;overflow:auto;padding:5px}
+.action-drawer .target-caption{display:flex;align-items:center;gap:9px;white-space:normal}
+.action-drawer .target-caption select{flex:1;min-width:0;margin:0}
+.action-drawer .execute-button{width:100%;min-height:32px}
+.action-drawer .staged-die{padding:5px}
+@media(max-width:650px){
+  .action-drawer{top:90px;right:8px;width:min(340px,calc(100vw - 16px));max-height:min(300px,calc(100dvh - 108px))}
+}

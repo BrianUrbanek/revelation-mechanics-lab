@@ -83,3 +83,7 @@ At desktop widths the battlefield puts Mara and the two mirrored, targetable ene
 ## v0.4.1 screen-fit polish
 
 At desktop widths the combatants are grouped tightly together instead of being pushed to opposite edges of the battlefield. The selected Approach and its guaranteed Aspects appear beside the turn buttons after the roll. When no Action is prepared, the payment dock shrinks to a concise status line; selecting an Action expands it again. Dice results receive higher-contrast labels. Pre-roll Tactics now display as compact text summaries without the oversized ornate frame, and short-height desktop viewports use tighter site chrome, world cards, and battlefield spacing. Rules and replay remain unchanged.
+
+## v0.4.2 contextual Action drawer
+
+The permanent Prepared Action bar has been removed from the tabletop. Clicking an Action or dragging a die onto an Action opens a compact, non-modal right-side payment drawer with payment progress, staged dice, target selection, Auto-pay and Resolve. Clear or Escape dismisses the drawer and returns staged dice to the pool. Successfully resolving an Action automatically closes the drawer. The drawer temporarily overlays the upper encounter/world area but stays away from the primary dice and card interaction zone. Operations still resolve directly from their cards. Gameplay rules and deterministic replay are unchanged.
