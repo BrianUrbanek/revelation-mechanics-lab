@@ -27,7 +27,7 @@ test('whole-turn UI lets you buy, preview Aspects, commit, skip and execute with
  assert.match(root.innerHTML,/Raven&#39;s Advance/);
  assert.match(root.innerHTML,/Wrath/);
  click('commit-turn');assert.match(root.innerHTML,/Execute in any order/);
- assert.match(root.innerHTML,/data-skip/ .source||/COMMITTED TURN/); // pending button appears only after opening Action
+ assert.match(root.innerHTML,/COMMITTED TURN/); // pending button appears only after opening Action
  click('card','cover');
  assert.match(root.innerHTML,/ACTION EXECUTION/);
  assert.match(root.innerHTML,/Let it fizzle/);
