@@ -110,6 +110,15 @@ test('OPEN slots accept any failed die, but linked bodies still cannot be split'
  assert.match(checkPayment(linked,open,linked),/slots/);
  assert.equal(checkPayment(linked,{slots:[{color:'red',accepts:'any'},{color:'red',accepts:'any'}]},linked),null);
 });
+test('A dozen flexible slots with 24 failed dice matches without factorial backtracking',()=>{
+ const candidates=Array.from({length:24},(_,i)=>d('d'+(i+1),i%2?'red':'blue',i%3+1));
+ const cost={slots:Array.from({length:12},()=>({color:'any',accepts:'flexible'}))};
+ const match=layoutPayment(candidates,cost);
+ assert.equal(match?.complete,true);
+ assert.equal(match?.assignments.length,12);
+ assert.ok(match.assignments.every(s=>s.dieIds.length===2));
+ assert.equal(checkPayment(candidates,cost),null);
+});
 test('Auto-pay picks complete linked groups and can use double failed dice for FLEX',()=>{
  let s=assign(setup(),d('d1','red',10,'d1',0),d('d2','red',10,'d1',1),d('d3','brown',4,'d3',0),d('d4','brown',4,'d3',1));
  assert.deepEqual(recommendedPayment(s,starter,'momentum'),['d1','d2']);
