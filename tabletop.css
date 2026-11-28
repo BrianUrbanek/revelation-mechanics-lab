@@ -395,3 +395,36 @@
 .action-drawer .payment-validation{margin-top:4px}
 .action-drawer .payment-live>.quiet{padding:7px}
 @media(min-width:1121px) and (max-height:980px){.tabletop-hand.action-phase .hand-card{height:194px;min-height:194px}}
+
+/* v0.6 — chained dice that physically occupy payment slots; failures have utility. */
+.linked-dice-token{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:0;flex:none;padding:0 2px;border:0;background:transparent;outline:0;touch-action:none;cursor:grab;min-height:57px;user-select:none;filter:drop-shadow(0 2px 5px #0007)}
+.linked-dice-token:not(:disabled):hover{transform:translateY(-2px);filter:drop-shadow(0 4px 9px #e4c18555)}
+.linked-dice-token:disabled{cursor:default}
+.linked-dice-token>.physical-die{position:relative;flex:none;width:45px;height:54px;pointer-events:none;transform:none!important}
+.linked-dice-token .die-chain{width:27px;height:18px;margin:0 -4px;position:relative;z-index:2;pointer-events:none;filter:drop-shadow(0 1px 2px #000)}
+.linked-dice-token .echo-body{border-color:#eccd91;box-shadow:inset 0 0 0 2px #f2d2a74d,0 0 10px #d4ac6d33}
+.linked-dice-token .echo-body .die-number{opacity:0;user-select:none}
+.linked-dice-token.is-staged>.physical-die{outline:2px solid #efc978;outline-offset:1px}
+.linked-dice-token.is-spent{opacity:.5}
+.linked-dice-token.failed-die .physical-die,.physical-die.failed-die{filter:saturate(.68)}
+.linked-dice-token .die-pips,.physical-die.failed-die .die-pips{font-weight:bold}
+.linked-dice-token:focus-visible{outline:3px solid #e8c88e;outline-offset:3px;border-radius:9px}
+.cost-slot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;width:100%}
+.cost-slot{min-width:0;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid #6c7580;border-radius:6px;background:#18222c;color:#aebbc3;padding:5px;position:relative}
+.cost-slot .slot-label{font-size:9px;letter-spacing:.08em;display:flex;justify-content:space-between;align-items:center;width:100%;font-weight:900}
+.cost-slot .slot-label span{color:#e0caa7}
+.cost-slot strong{font-size:18px;font-weight:900;min-height:18px}
+.cost-slot small{font-size:8px;color:#9ba7af;text-align:center;line-height:1.1}
+.cost-slot.red{border-color:#95545b}.cost-slot.blue{border-color:#516d9c}.cost-slot.green{border-color:#648d6d}
+.cost-slot.yellow{border-color:#a99b4e}.cost-slot.brown{border-color:#9a7a59}
+.cost-slot.filled{border-color:#e0bb7a;background:#443827;color:#fff0cb}
+.cost-slot.filled strong{color:#fff8e9}
+.cost-slot.has-chain::after{content:'⛓';position:absolute;right:3px;top:18px;color:#ebc786;font-size:10px;opacity:.9}
+.action-drawer .payment-slot{max-height:240px;overflow:auto;padding:6px}
+.action-drawer{max-height:min(590px,calc(100dvh - 145px));}
+.action-drawer .payment-staged{display:flex;flex-wrap:wrap;gap:5px;min-height:22px}
+.action-drawer .payment-staged>small{font-size:9px;color:#abb7c0}
+.action-drawer .payment-staged .staged-die{padding:4px 7px;font-size:10px}
+.payment-validation.good{color:#b9d99e}
+.tactic-double{color:#dfc184;font-size:9px;font-weight:800;margin-top:2px}
+@media(max-width:650px){.linked-dice-token>.physical-die{width:39px;height:49px}.linked-dice-token .die-chain{width:20px}.cost-slot{min-height:53px}}
