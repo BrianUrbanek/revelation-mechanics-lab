@@ -17,7 +17,7 @@ export const costStr = (cost) => {
         const key = slotShort(slot);
         groups.set(key, (groups.get(key) ?? 0) + 1);
     }
-    return [...groups].map(([key, n]) => `${key}${n > 1 ? ' ×' + n : ''}`).join(' + ');
+    return [...groups].map(([key, n]) => n === 1 ? key : (['R', 'B', 'G', 'Y', 'BR', 'BASIC'].includes(key) ? key + n : key + ' ×' + n)).join(' + ');
 };
 export function condStr(c) {
     switch (c.kind) {
@@ -129,7 +129,7 @@ function tacticCard(c, s, selected, staged) {
     const paid = committed?.paymentIds.map(id => s.dice.find(d => d.id === id)).filter((d) => !!d) ?? [];
     return `<article class="hand-card tactic-hand ${committed ? 'is-committed' : ''} ${committed?.status === 'resolved' ? 'is-resolved' : ''} ${committed?.status === 'skipped' ? 'is-skipped' : ''} ${active ? 'prepared' : ''} ${available ? 'drop-target' : ''}" ${available ? `data-drop-action="${esc(c.id)}"` : ''}>
  ${ready ? `<span class="face-kicker">TACTIC · PRE-ROLL</span><h4>${esc(c.name)}</h4><p>${esc(condStr(c.tactic.condition))}</p><div class="tactic-dice">+ ${esc(diceStr(c.tactic?.addDice))}</div>
- ${c.tactic?.doubling ? `<div class="tactic-double">⛓ DOUBLES ${esc(c.tactic.doubling.when === 'exact' ? String(c.tactic.doubling.value) : c.tactic.doubling.when.toUpperCase())}${c.tactic.doubling.colors?.length ? ' · ' + esc(c.tactic.doubling.colors.join(', ')) : ''}</div>` : ''}
+ ${c.tactic?.doubling ? `<div class="tactic-double">⛓ DOUBLES ${esc(c.tactic.doubling.when === 'exact' ? String(c.tactic.doubling.value) + 's' : c.tactic.doubling.when === 'failure' ? 'ALL FAILED DICE' : c.tactic.doubling.when === 'success' ? 'ALL SUCCESSFUL DICE' : 'ALL DICE')}${c.tactic.doubling.colors?.length ? ' · ' + esc(c.tactic.doubling.colors.join(', ')) : ''}</div>` : ''}
  <div class="face-lock">FLIPS INTO ACTION</div>` :
         `<span class="face-kicker">${executing ? (committed?.status === 'pending' ? 'READY TO EXECUTE' : committed?.status === 'resolved' ? 'RESOLVED' : committed?.status === 'skipped' ? 'SKIPPED' : 'NOT BOUGHT') : committed ? 'PAID · ASPECTS ACTIVE' : 'ACTION · BUY PHASE'}</span>
  <h4>${esc(c.name)}</h4><p>${esc(c.action?.description)}</p>

@@ -76,74 +76,103 @@ export function rerollDie(state, die, toColor = die.color) {
     applyDoubling(state, next);
     return { old, next };
 }
-/** Match ACTUAL individual dice to slots. Flexible slots can contain two failed dice.
- * No numeric success conversion is ever performed. */
+/** Match actual dice by color+success categories. A memoized slot solver avoids
+ * factorial blowups with large pools of interchangeable dice; every result
+ * still maps back to distinct physical die IDs. */
 export function layoutPayment(dice, cost, allowIncomplete = false) {
-    const slots = cost.slots, used = new Set(), assignments = [];
-    let best = null, bestScore = -Infinity;
-    const matches = (d, slot) => slot.color === 'any' || slot.color === d.color;
-    const consider = () => {
-        const unassigned = dice.filter(d => !used.has(d.id)).map(d => d.id);
-        const complete = unassigned.length === 0 && assignments.every(x => x.complete);
-        if (!allowIncomplete && !complete)
-            return;
-        const matched = dice.length - unassigned.length;
-        const filled = assignments.filter(x => x.complete).length;
-        const score = complete ? 100000 : matched * 100 + filled * 10 - unassigned.length * 2;
-        if (score > bestScore) {
-            bestScore = score;
-            best = { assignments: assignments.map(x => ({ ...x, dieIds: [...x.dieIds] })), unassigned, complete };
-        }
-    };
-    const search = (i) => {
-        if (i === slots.length) {
-            consider();
-            return;
-        }
-        const slot = slots[i], free = dice.filter(d => !used.has(d.id) && matches(d, slot));
-        if (allowIncomplete) {
-            assignments.push({ slot, dieIds: [], complete: false });
-            search(i + 1);
-            assignments.pop();
-        }
-        for (const d of free) {
-            if (slot.accepts === 'success' && !isSuccessful(d))
-                continue;
-            if (slot.accepts === 'flexible' && !isSuccessful(d))
-                continue; // failed dice require a PAIR
-            used.add(d.id);
-            assignments.push({ slot, dieIds: [d.id], complete: true });
-            search(i + 1);
-            assignments.pop();
-            used.delete(d.id);
-        }
-        if (slot.accepts === 'flexible') {
-            const fails = free.filter(d => !isSuccessful(d) && d.value !== null);
-            for (let a = 0; a < fails.length; a++)
-                for (let b = a + 1; b < fails.length; b++) {
-                    const x = fails[a], y = fails[b];
-                    used.add(x.id);
-                    used.add(y.id);
-                    assignments.push({ slot, dieIds: [x.id, y.id], complete: true });
-                    search(i + 1);
-                    assignments.pop();
-                    used.delete(x.id);
-                    used.delete(y.id);
-                }
-            if (allowIncomplete)
-                for (const d of fails) {
-                    used.add(d.id);
-                    assignments.push({ slot, dieIds: [d.id], complete: false });
-                    search(i + 1);
-                    assignments.pop();
-                    used.delete(d.id);
-                }
-        }
-    };
+    const slots = cost.slots;
     if (!slots.length)
-        return dice.length ? allowIncomplete ? { assignments: [], unassigned: dice.map(d => d.id), complete: false } : null : { assignments: [], unassigned: [], complete: true };
-    search(0);
-    return best;
+        return dice.length ? (allowIncomplete ? { assignments: [], unassigned: dice.map(d => d.id), complete: false } : null) : { assignments: [], unassigned: [], complete: true };
+    const bins = [];
+    for (const color of COLORS)
+        for (const success of [true, false]) {
+            const members = dice.filter(d => d.color === color && d.value !== null && isSuccessful(d) === success);
+            if (members.length)
+                bins.push({ color, success, dice: members });
+        }
+    const initial = bins.map(b => b.dice.length);
+    const memo = new Map();
+    const options = (slot, counts, partial) => {
+        const acceptable = (i) => slot.color === 'any' || slot.color === bins[i]?.color;
+        const successes = bins.map((b, i) => b.success && acceptable(i) && counts[i] > 0 ? i : -1).filter(i => i >= 0);
+        const failures = bins.map((b, i) => !b.success && acceptable(i) && counts[i] > 0 ? i : -1).filter(i => i >= 0);
+        const choices = [];
+        // Preferred: fill a slot with one successful physical die.
+        for (const i of successes)
+            choices.push({ takes: [[i, 1]], complete: true });
+        if (slot.accepts === 'any')
+            for (const i of failures)
+                choices.push({ takes: [[i, 1]], complete: true });
+        if (slot.accepts === 'flexible') {
+            for (let a = 0; a < failures.length; a++)
+                for (let b = a; b < failures.length; b++) {
+                    const i = failures[a], j = failures[b];
+                    if (i === j && counts[i] < 2)
+                        continue;
+                    choices.push({ takes: i === j ? [[i, 2]] : [[i, 1], [j, 1]], complete: true });
+                }
+            if (partial)
+                for (const i of failures)
+                    choices.push({ takes: [[i, 1]], complete: false });
+        }
+        if (partial)
+            choices.push({ takes: [], complete: false });
+        return choices;
+    };
+    const solve = (i, counts) => {
+        if (i === slots.length) {
+            if (!allowIncomplete && counts.some(n => n > 0))
+                return null;
+            return { choices: [], score: 0 };
+        }
+        const key = i + '|' + counts.join(',');
+        if (memo.has(key))
+            return memo.get(key) ?? null;
+        let best = null;
+        for (const option of options(slots[i], counts, allowIncomplete)) {
+            const next = [...counts];
+            let legal = true;
+            for (const [bin, count] of option.takes) {
+                next[bin] -= count;
+                if (next[bin] < 0) {
+                    legal = false;
+                    break;
+                }
+            }
+            if (!legal)
+                continue;
+            const tail = solve(i + 1, next);
+            if (!tail)
+                continue;
+            const bodies = option.takes.reduce((a, [, n]) => a + n, 0);
+            const score = tail.score + bodies * 100 + (option.complete ? 10 : 0);
+            if (!best || score > best.score)
+                best = { choices: [option, ...tail.choices], score };
+        }
+        memo.set(key, best);
+        return best;
+    };
+    const answer = solve(0, initial);
+    if (!answer)
+        return null;
+    const cursors = bins.map(() => 0);
+    const assignments = answer.choices.map((choice, i) => {
+        const dieIds = [];
+        for (const [bi, n] of choice.takes) {
+            for (let j = 0; j < n; j++) {
+                const cursor = cursors[bi] ?? 0, body = bins[bi]?.dice[cursor];
+                if (!body)
+                    throw new Error('Dice slot allocation exceeded a physical bucket');
+                dieIds.push(body.id);
+                cursors[bi] = cursor + 1;
+            }
+        }
+        return { slot: slots[i], dieIds, complete: choice.complete };
+    });
+    const used = new Set(assignments.flatMap(x => x.dieIds));
+    const unassigned = dice.filter(d => !used.has(d.id)).map(d => d.id);
+    const complete = unassigned.length === 0 && assignments.every(x => x.complete);
+    return { assignments, unassigned, complete };
 }
 export function checkPayment(dice, cost, allDice = dice) {
     const ids = new Set(dice.map(d => d.id));

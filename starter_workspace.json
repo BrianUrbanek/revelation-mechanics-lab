@@ -390,12 +390,12 @@
         }
       },
       "action": {
-        "description": "Any 1: move an enemy into the Near range band. This can set up Concentrated Fire.",
+        "description": "OPEN Any: move one enemy into Near. Even a failed die can pay, if its linked group fits.",
         "cost": {
           "slots": [
             {
               "color": "any",
-              "accepts": "success"
+              "accepts": "any"
             }
           ]
         },
