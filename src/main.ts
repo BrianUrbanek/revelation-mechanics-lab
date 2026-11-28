@@ -2,8 +2,9 @@ import {Session} from './app/session.js';
 import {renderLab,esc} from './ui/render.js';
 import {renderEditor} from './ui/editor.js';
 import {recommendedPayment} from './engine/reducer.js';
+import {expandSelection} from './engine/rules/dice.js';
 import {validateWorkspace} from './authoring/validate.js';
-import type {CardDefinition,Command,Condition,DicePool,AspectGrant,Effect,Workspace} from './domain/types.js';
+import type {CardDefinition,Command,Condition,DicePool,AspectGrant,Effect,Workspace,DieColor,PaymentSlot,DoublingRule} from './domain/types.js';
 const app=document.querySelector<HTMLElement>('#app');if(!app)throw new Error('App root missing');
 const root=app;
 const session=new Session();
@@ -31,14 +32,14 @@ function frame(content:string):string{
   return `<header class="site-header"><div class="site-brand"><div class="brand-mark">R<span>✧</span></div><div><p class="eyebrow">REVELATION / EXPERIMENTAL</p><strong>MECHANICS LAB</strong></div></div>
     <nav><button data-view="lab" class="nav-link ${view==='lab'?'active':''}">Workbench</button><button data-view="editor" class="nav-link ${view==='editor'?'active':''}">Card authoring</button><button data-view="about" class="nav-link ${view==='about'?'active':''}">Notes & scope</button></nav>
     <div class="header-actions"><button class="quiet" data-verify title="Replay all commands against the same seed and definitions">✓ Verify replay</button><button class="quiet" data-export>↓ Export replay</button><button class="quiet" data-import>↑ Import</button><input id="import-input" type="file" accept=".json,application/json" hidden/></div>
-  </header><div class="app-content"><div class="project-strip"><div><span class="status-dot"></span><span>TABLETOP / V0.5.0</span><span class="strip-divider">·</span><span>LOCAL-FIRST DESIGN EXPERIMENT</span></div>
+  </header><div class="app-content"><div class="project-strip"><div><span class="status-dot"></span><span>TABLETOP / V0.6.0</span><span class="strip-divider">·</span><span>LOCAL-FIRST DESIGN EXPERIMENT</span></div>
    <div class="strip-actions"><label class="seed-entry">SEED <input id="seed-input" type="number" min="1" value="${session.seed}"/></label><button class="quiet" data-restart>↻ Restart</button></div></div>
    ${session.notice?`<div class="notice"><span>✳</span><div>${esc(session.notice)}</div><button data-dismiss aria-label="Dismiss">×</button></div>`:''}
    ${content}
    <footer>REVELATION MECHANICS LAB · EARLY DESIGN INSTRUMENT · <span>NOT THE GODOT RUNTIME</span></footer></div>`;
 }
-function about():string{return `<div class="about-page"><p class="eyebrow">PROJECT INTENT / V0.5</p><h2>Plan the whole turn. Then make it happen.</h2>
- <p>Revelation's Mechanics Lab is an experimental rules playground, not a second Godot runtime. This release tests a Spirit Island-inspired separation between purchasing Actions and resolving their effects.</p>
+function about():string{return `<div class="about-page"><p class="eyebrow">PROJECT INTENT / V0.6</p><h2>Plan the whole turn. Then make it happen.</h2>
+ <p>Revelation's Mechanics Lab is an experimental rules playground, not a second Godot runtime. This release tests dice as physical pieces: linked doubles, failed-die payments and banking, while preserving whole-turn Action commitment.</p>
  <div class="about-grid"><section class="panel"><h3>Turn contract</h3><ol>
  <li>Choose an Approach to generate dice and guaranteed Aspects; other Approaches expose Operations.</li>
  <li>Evaluate Tactics against a pre-roll snapshot, roll dice, and use Operations.</li>
@@ -47,9 +48,13 @@ function about():string{return `<div class="about-page"><p class="eyebrow">PROJE
  <li>Execute Actions and spirit powers in any order, choosing targets at execution time. Skipping/fizzling an Action does not remove its Aspects.</li>
  <li>End the turn when every Action is resolved or skipped.</li></ol></section>
  <section class="panel"><h3>Design boundaries</h3><ul>
- <li>Dice colors are non-fungible pseudo-attributes and resources; rolls NEVER automatically grant Aspects.</li>
+ <li>Dice are physical resource objects; a natural 10 creates two linked dice with the same value and color.</li>
+ <li>Tactics can also double 9s or failed dice; new dice carry the original value, with no recursive doubling.</li>
+ <li>Linked dice move, reroll, bank and pay as one unit but occupy compatible payment slots as two dice.</li>
+ <li>STANDARD accepts a successful die; FLEX accepts one success or two failures; OPEN accepts any die.</li>
+ <li>Actions interpret the dice paid into their slots; dice never automatically grant Aspects.</li>
  <li>Only Approaches and paid Actions supply Aspects; they are threshold conditions, not spent currency.</li>
- <li>R2 means TWO Red successes; a Red 10 counts as two. Colored requirements are separate from generic success costs.</li>
+ <li>R2 means two Red STANDARD slots. A linked Red 10 occupies both; a linked failed pair fills one FLEX slot.</li>
  <li>Range bands are abstract encounter tags; all-enemy range attacks can be extraordinary.</li>
  <li>Enemy HP and encounter content remain provisional; deterministic replay and authoring are preserved.</li></ul></section></div>
  <button class="primary" data-view="lab">Open tabletop →</button></div>`;}
@@ -78,8 +83,12 @@ function saveCard():void{
     edited.name=inputValue('edit-name');
     if(edited.action){
       edited.action.description=inputValue('edit-desc');
-      edited.action.cost.successes=numberValue('edit-cost');
-      edited.action.cost.colors=parsePairs(inputValue('edit-color-cost'),'dice') as DicePool;
+      const pairs=inputValue('edit-payment-slots').split(',').map(x=>x.trim()).filter(Boolean);
+      edited.action.cost={slots:pairs.map(pair=>{
+        const parts=pair.split(':').map(x=>x.trim());
+        if(parts.length!==2||!['any','basic','red','blue','green','brown','yellow'].includes(parts[0]??'')||!['success','flexible','any'].includes(parts[1]??''))throw Error(`Invalid payment slot "${pair}" (e.g. red:success, any:flexible)`);
+        return {color:parts[0] as DieColor|'any',accepts:parts[1] as PaymentSlot['accepts']};
+      })};
       edited.action.aspectGrants=parsePairs(inputValue('edit-action-aspects'),'aspects') as AspectGrant[];
       const bonusText=inputValue('edit-bonus');
       if(bonusText)edited.action.bonus=JSON.parse(bonusText) as NonNullable<typeof edited.action.bonus>;
@@ -91,7 +100,7 @@ function saveCard():void{
     }
     if(edited.operation){
       edited.operation.description=inputValue('edit-operation-desc');
-      edited.operation.kind=inputValue('edit-operation-kind') as 'reroll'|'recolor_reroll';
+      edited.operation.kind=inputValue('edit-operation-kind') as 'reroll'|'recolor_reroll'|'bank';
       edited.operation.usesPerTurn=numberValue('edit-operation-uses');
       edited.operation.accepts={
         colors:inputValue('edit-operation-colors').split(',').map(x=>x.trim()).filter(Boolean) as import('./domain/types.js').DieColor[],
@@ -104,6 +113,14 @@ function saveCard():void{
     if(edited.approach){edited.approach.dice=parsePairs(inputValue('edit-dice'),'dice') as DicePool;edited.approach.aspectGrants=parsePairs(inputValue('edit-aspects'),'aspects') as AspectGrant[];}
     if(edited.tactic){
       edited.tactic.addDice=parsePairs(inputValue('edit-dice'),'dice') as DicePool;
+      const doublingWhen=inputValue('edit-doubling-when');
+      if(doublingWhen!=='none'){
+        const doubling:DoublingRule={when:doublingWhen as DoublingRule['when']};
+        if(doubling.when==='exact')doubling.value=numberValue('edit-doubling-value');
+        const colors=inputValue('edit-doubling-colors').split(',').map(x=>x.trim()).filter(Boolean) as DieColor[];
+        if(colors.length)doubling.colors=colors;
+        edited.tactic.doubling=doubling;
+      }else delete edited.tactic.doubling;
       const kind=inputValue('edit-condition-kind');const count=numberValue('edit-condition-count'),worldId=inputValue('edit-condition-world');
       let condition:Condition;
       switch(kind){
@@ -191,12 +208,16 @@ root.addEventListener('click',(event)=>{
   }
   if(el.hasAttribute('data-clear-card')){selectedCard=null;selectedDice.clear();targetId=null;render();return;}
   if(el.hasAttribute('data-clear-dice')){selectedDice.clear();render();return;}
-  if(el.hasAttribute('data-unstage-die')){selectedDice.delete(attr('unstage-die')!);render();return;}
+  if(el.hasAttribute('data-unstage-die')){
+    for(const id of expandSelection(session.state,[attr('unstage-die')!]))selectedDice.delete(id);
+    render();return;
+  }
   if(el.hasAttribute('data-target')){if(session.state.phase==='executing')targetId=attr('target')!;render();return;}
   if(el.hasAttribute('data-die')){
     if(suppressNextDieClick){suppressNextDieClick=false;return;}
-    const id=attr('die')!;
-    if(selectedDice.has(id))selectedDice.delete(id);else selectedDice.add(id);
+    const group=expandSelection(session.state,[attr('die')!]);
+    if(group.every(id=>selectedDice.has(id)))for(const id of group)selectedDice.delete(id);
+    else for(const id of group)selectedDice.add(id);
     render();return;
   }
   if(el.hasAttribute('data-operation')){
@@ -264,7 +285,7 @@ if(typeof window!=='undefined'){
           !session.state.cards.some(c=>c.id===action&&c.zone==='available'))return;
       if(selectedCard!==action)selectedDice.clear();
       selectedCard=action;targetId=null;
-      selectedDice.add(current.dieId);render();
+      for(const id of expandSelection(session.state,[current.dieId]))selectedDice.add(id);render();
     }
   });
   window.addEventListener('pointercancel',()=>{drag?.hover?.classList.remove('drop-hover');drag?.ghost?.remove();drag=null;});
