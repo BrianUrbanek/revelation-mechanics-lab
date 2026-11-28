@@ -55,7 +55,7 @@ export function reactToAttack(state:GameState,emit:EventSink,source:string):void
  for(const w of state.world){if(w.expired||!w.onAttack)continue;
   const before=w.countersCurrent[w.onAttack.counter]??0;
   w.countersCurrent[w.onAttack.counter]=Math.max(0,before+w.onAttack.delta);
-  if(before!==w.countersCurrent[w.onAttack.counter])emit('WORLD_TRIGGER',`${w.name}: attack destroys ${before-w.countersCurrent[w.onAttack.counter]} ${w.onAttack.counter}`,source);
+  if(before!==w.countersCurrent[w.onAttack.counter])emit('WORLD_TRIGGER',`${w.name}: attack destroys ${before-(w.countersCurrent[w.onAttack.counter]??0)} ${w.onAttack.counter}`,source);
  }
 }
 export function advanceWorld(state:GameState,emit:EventSink):void{

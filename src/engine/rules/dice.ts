@@ -49,4 +49,4 @@ export function planPaymentCost(state:GameState,cost:ActionCost):string[]|null{
  return checkPayment(chosen,cost)===null?chosen.map(d=>d.id):null;
 }
 /** Compat helper for older tooling. */
-export function planPayment(state:GameState,successes:number,color?:DieColor):string[]|null{return planPaymentCost(state,{successes,color});}
+export function planPayment(state:GameState,successes:number,color?:DieColor):string[]|null{return planPaymentCost(state,color?{successes,color}:{successes});}
