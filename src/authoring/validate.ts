@@ -5,7 +5,7 @@ export function validateWorkspace(data:unknown):{ok:boolean;errors:string[];work
  const e:string[]=[],err=(p:string,m:string)=>e.push(`${p}: ${m}`);
  if(!data||typeof data!=='object'||Array.isArray(data))return{ok:false,errors:['Root: expected object']};
  const w=data as Partial<Workspace>;
- if(w.format!=='revelation-mechanics-lab'||w.schemaVersion!==3||w.ruleset!=='tabletop-v0.5')err('root','unsupported schema; v0.5 uses 3 / tabletop-v0.5');
+ if(w.format!=='revelation-mechanics-lab'||w.schemaVersion!==4||w.ruleset!=='tabletop-v0.6')err('root','unsupported schema; v0.6 uses 4 / tabletop-v0.6');
  if(!Array.isArray(w.aspects)||!w.aspects.length)err('aspects','nonempty array required');
  const aspects=new Set<string>();
  for(const [i,a] of (w.aspects??[]).entries()){
@@ -89,12 +89,21 @@ export function validateWorkspace(data:unknown):{ok:boolean;errors:string[];work
    else{pool(c.approach.dice,`${p}.approach.dice`);grants(c.approach.aspectGrants,`${p}.approach.aspectGrants`);}
   }else if(c.kind==='tactic_action'){
    if(!c.tactic||c.approach)err(p,'Tactic card requires tactic face only');
-   else{condition(c.tactic.condition,`${p}.tactic.condition`);pool(c.tactic.addDice,`${p}.tactic.addDice`);}
+   else{
+    condition(c.tactic.condition,`${p}.tactic.condition`);pool(c.tactic.addDice,`${p}.tactic.addDice`);
+    const rule=c.tactic.doubling;
+    if(rule){
+     if(!['any','failure','success','exact'].includes(rule.when))err(`${p}.tactic.doubling`,'invalid doubling predicate');
+     if(rule.when==='exact'&&(!int(rule.value)||rule.value!<1||rule.value!>10))err(`${p}.tactic.doubling.value`,'exact roll must be 1..10');
+     if(rule.value!==undefined&&rule.when!=='exact')err(`${p}.tactic.doubling.value`,'value only belongs to exact predicate');
+     if(rule.colors&&(!Array.isArray(rule.colors)||!rule.colors.every(x=>COLORS.includes(x))))err(`${p}.tactic.doubling.colors`,'invalid color filter');
+    }
+   }
   }else err(p,'unknown card kind');
   if(c.kind==='approach_operation'){
    if(c.action)err(p,'Operation card must not contain Action');
    const op=c.operation;
-   if(!op||!['reroll','recolor_reroll'].includes(op.kind)||!isString(op.description)||!int(op.usesPerTurn)||op.usesPerTurn<1||op.usesPerTurn>10)err(`${p}.operation`,'invalid Operation');
+   if(!op||!['reroll','recolor_reroll','bank'].includes(op.kind)||!isString(op.description)||!int(op.usesPerTurn)||op.usesPerTurn<1||op.usesPerTurn>10)err(`${p}.operation`,'invalid Operation');
    if(op?.kind==='recolor_reroll'&&(!op.toColor||!COLORS.includes(op.toColor)))err(p,'invalid Operation output color');
    if(op?.accepts?.colors&&!op.accepts.colors.every(color=>COLORS.includes(color)))err(p,'unknown accepted color');
    if(op?.accepts?.outcomes&&!['any','failure','success'].includes(op.accepts.outcomes))err(p,'invalid roll filter');
@@ -102,11 +111,13 @@ export function validateWorkspace(data:unknown):{ok:boolean;errors:string[];work
   if(!c.action){if(c.kind!=='approach_operation')err(p,'Action required');continue;}
   const a=c.action;
   grants(a.aspectGrants,`${p}.action.aspectGrants`);
-  if(!int(a.cost?.successes)||a.cost.successes<0||a.cost.successes>30)err(p,'invalid generic success cost');
-  if(a.cost?.color!==undefined&&!COLORS.includes(a.cost.color))err(p,'unknown legacy color');
-  if(a.cost?.colors!==undefined){
-   if(!a.cost.colors||typeof a.cost.colors!=='object'||Array.isArray(a.cost.colors))err(p,'invalid colored-success cost');
-   else for(const [color,n] of Object.entries(a.cost.colors)){if(!COLORS.includes(color as DieColor)||!int(n)||Number(n)<0||Number(n)>30)err(`${p}.action.cost.colors`,'invalid color success requirement');}
+  if(!a.cost||!Array.isArray(a.cost.slots))err(`${p}.action.cost`,'expected array of physical payment slots');
+  else{
+   if(a.cost.slots.length>16)err(`${p}.action.cost.slots`,'maximum 16 slots per Action');
+   if(Object.keys(a.cost).some(k=>k!=='slots'))err(`${p}.action.cost`,'numeric successes and other legacy cost keys are not supported');
+   for(const [j,slot] of a.cost.slots.entries()){
+    if(!slot||!['any',...COLORS].includes(slot.color)||!['success','flexible','any'].includes(slot.accepts))err(`${p}.action.cost.slots[${j}]`,'invalid slot color or acceptance');
+   }
   }
   if(!['enemy','world','self'].includes(a.target))err(p,'unknown target');
   if(!['discard_on_use','retained_reusable','retained_once_per_turn'].includes(a.lifecycle))err(p,'unknown lifecycle');

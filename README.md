@@ -1,18 +1,19 @@
-# Revelation Mechanics Lab — Whole-Turn Combo Prototype (v0.5)
+# Revelation Mechanics Lab — Linked Dice and Whole-Turn Combos (v0.6)
 
 An intentionally lightweight, playable **Revelation** design lab, published as a static GitHub Pages site. It uses the Godot prototype's interaction grammar (physical dice, tray-resident Operations, targetable world cards) while keeping a **separate modular rules engine** for rapid iteration. It is not the production Godot runtime or a claim that the experimental mechanics are canonical.
 
-> **CURRENT RULES (v0.5, schema 3):** [Turn Design Contract](docs/Revelation_Mechanics_Lab_v0.5_Turn_Contract.md) · [Technical Contract](docs/Revelation_Mechanics_Lab_v0.5_Technical_Contract.md). Earlier GDD/TDD and v0.2–v0.4 deltas remain **historical**; they are not current instructions for dice-derived Aspects, single-action payment, or targeting before execution.
+> **CURRENT RULES (v0.6, workspace schema 4):** [Dice Design Contract](docs/Revelation_Mechanics_Lab_v0.6_Dice_Contract.md) · [v0.6 Technical Contract](docs/Revelation_Mechanics_Lab_v0.6_Technical_Contract.md) · [v0.5 Turn Design Contract](docs/Revelation_Mechanics_Lab_v0.5_Turn_Contract.md). The v0.5 **whole-turn, Aspect and innate-power decisions remain in force**. All older success-counting costs are superseded by physical dice slots.
 
-## Playable v0.5 turn
-**Approach → Tactics/roll → dice Operations → pay for multiple Actions → Commit Turn → execute/skip in any order + free Spirit powers → End Turn.**
+## Playable v0.6 turn
 
-- Dice have colors (pseudo-attributes), nonfungible payments, and rolled successes. **Dice NEVER grant Aspects.** A Red 10 contributes two Red successes and can pay an R2 cost.
-- Only **selected Approaches and purchased Actions** grant Aspects. Every bought Action contributes to every other bought Action's bonuses and to innate Spirit powers, whether or not the Action ever executes.
-- Targets are selected when an effect **executes**, not when its dice are assigned. Skipping/fizzling an Action keeps its Aspect contribution.
-- Mara's **Concentrated Fire** costs R2, deals five damage to one enemy, but with Wrath 2 + Dread 1 changes scope to **five damage to every enemy in the selected range band**.
-- Paying for Grim Forecast adds Dread, and Raven's Advance can pull the Ash Hound into the Cultist's band before the attack resolves. Order matters for target configuration, not for generating Aspects.
-- Press **Commit Turn** after you've purchased Actions; you may also commit zero Actions to access an Approach-based free innate.
+**Approach → Tactics/roll/doubling → Operations (including bank) → drag linked dice into payment slots across multiple Actions → Commit Turn → execute/skip freely → End Turn.**
+
+- Every body is a **real die** with color and value. Rolling **10** naturally creates two *linked dice*, each value 10. Other Tactics can double **9s** or **failed dice**. Doubling does not recurse.
+- **Three payment slot modes:** STANDARD takes one successful die (7–10); FLEX takes one successful die **or two failed dice** (1–6); OPEN takes any die. A linked group must pay, reroll, recolor, or bank **together**, including when a pair covers two slots of different compatible colors.
+- **No abstract success counters:** R2 means two Red STANDARD slots. A Red 10 linked pair fills both. A pair of linked Red 3s can fill a single Red FLEX slot, but not a Red STANDARD slot.
+- Drag a doubled result as **one visual object**: first die shows the value, second face stays unnumbered, and a small chain connects them. Both count as dice showing that value in authored effects.
+- **Mara test content:** Concentrated Fire remains R2 and keeps its Wrath/Dread range-sweep bonus. Its pre-roll Tactic doubles 9s. Desperate Invocation offers two FLEX slots and a Tactic that doubles failed dice. Raven's Advance uses an OPEN slot. Hold Fast banks a whole die group between turns.
+- **Aspects stay independent of dice.** Only the chosen Approach and paid Actions contribute them. All Action payments still happen before target selection and effect execution. Intentionally skipped Actions retain their Aspects.
 
 ## Play online
 
@@ -31,7 +32,7 @@ python3 -m http.server 4173
 
 Open http://localhost:4173/ and do not load `index.html` via `file://` (module imports are restricted).
 
-## v0.2 turn controls
+## Historical v0.2 turn controls (superseded; not current gameplay)
 
 1. **Choose one Approach** (e.g. Aggressive or Cautious). Tactics immediately evaluate the frozen pre-roll snapshot and all resulting dice roll. The selected Approach cannot use its reverse face.
 2. **Use Operations** from the *other* Approach cards. Drag a physical die from the pool onto an Operation: reroll it or recolor-and-reroll it, subject to the Operation's filters and use count. The old die is Removed; the newly rolled die replaces its Aspect eligibility.
@@ -49,7 +50,7 @@ The starter encounter has Mara, two enemies, fragile clues, and a timed ritual; 
 - `src/engine/reducer.ts` — transactional command gate; no DOM dependencies.
 - `src/engine/rules/` — independent dice/Aspects/conditions/Operations/effects.
 - `src/content/starter.ts` — independently authored, experimental test content.
-- `src/content/migrate.ts` — non-destructive v0.1 → v0.2 workspace migration (old Approach/Action cards remain explicit exceptions).
+- `src/content/migrate.ts` — migrate older workspaces (v1–v3) into v4 slot-based Action costs while preserving Aspect grants.
 - `src/authoring/validate.ts` — schema/reference validation for Actions, Operations, conditions, and dice.
 - `src/diagnostics/replay.ts` — seeded PRNG, immutable content fingerprints, command checkpoints.
 - `src/app/session.ts` — browser persistence, workspace import/export, replay operations.
@@ -102,4 +103,4 @@ The permanent Prepared Action bar has been removed from the tabletop. Clicking a
 
 ## Source of truth
 
-The current v0.5 TypeScript engine, schema v3, [Turn Design Contract](docs/Revelation_Mechanics_Lab_v0.5_Turn_Contract.md), and [Technical Contract](docs/Revelation_Mechanics_Lab_v0.5_Technical_Contract.md) are normative for the Lab. The old v0.1 GDD/TDD and v0.2-v0.4 deltas are preserved for design history, but their one-Action-at-a-time and dice-listener assumptions are superseded.
+The v0.6 engine, schema v4, [Dice Contract](docs/Revelation_Mechanics_Lab_v0.6_Dice_Contract.md), [v0.6 Technical Contract](docs/Revelation_Mechanics_Lab_v0.6_Technical_Contract.md), and [v0.5 Turn Design Contract](docs/Revelation_Mechanics_Lab_v0.5_Turn_Contract.md) are authoritative for the current Lab. Older docs remain as design history. Prior one-Action-at-a-time resolution, dice-generated Aspects and numeric success-count payments are no longer current behavior.

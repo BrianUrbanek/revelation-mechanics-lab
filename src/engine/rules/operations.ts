@@ -1,26 +1,32 @@
 import type {CardDefinition,Die,GameState,Operation} from '../../domain/types.js';
-import {rerollDie,successValue} from './dice.js';
-
-/** Operations are independent of UI: the same validation runs for click, drop and replay. */
+import {rerollDie,isSuccessful,groupMembers} from './dice.js';
 export function operationError(state:GameState,card:CardDefinition|undefined,die:Die|undefined):string|null{
-  if(state.phase!=='actions')return 'Operations can only be used after rolling';
-  if(!card||card.kind!=='approach_operation'||!card.operation)return 'Card does not expose an Operation';
-  if(card.id===state.selectedApproachId)return 'Selected Approach cannot use its reverse Operation';
-  const instance=state.cards.find(c=>c.defId===card.id);
-  if(!instance||instance.zone!=='available')return 'Operation card unavailable';
-  const op=card.operation;
-  if((state.operationsUsed[card.id]??0)>=op.usesPerTurn)return `${card.name} has no uses remaining`;
-  if(!die||die.zone!=='Pool'||die.value===null)return 'Drag an available rolled die onto an Operation';
-  if(op.accepts?.colors?.length&&!op.accepts.colors.includes(die.color))return `${card.name} does not accept ${die.color} dice`;
-  if(op.accepts?.outcomes==='failure'&&successValue(die.value)>0)return `${card.name} requires a failed die`;
-  if(op.accepts?.outcomes==='success'&&successValue(die.value)===0)return `${card.name} requires a successful die`;
-  if(op.kind==='recolor_reroll'&&!op.toColor)return 'Recolor Operation needs a destination color';
-  return null;
+ if(state.phase!=='actions')return 'Operations can only be used before committing the turn';
+ if(!card||card.kind!=='approach_operation'||!card.operation)return 'Card has no Operation';
+ if(card.id===state.selectedApproachId)return 'Selected Approach cannot use its reverse Operation';
+ const instance=state.cards.find(c=>c.defId===card.id);
+ if(!instance||instance.zone!=='available')return 'Operation unavailable';
+ const op=card.operation;
+ if((state.operationsUsed[card.id]??0)>=op.usesPerTurn)return `${card.name} exhausted`;
+ if(!die||die.zone!=='Pool'||die.value===null)return 'Select an unallocated rolled die or linked group';
+ const linked=groupMembers(state,die);
+ if(linked.some(x=>x.zone!=='Pool'))return 'Linked dice must be free to operate on';
+ if(op.accepts?.colors?.length&&!op.accepts.colors.includes(die.color))return `${card.name} does not accept ${die.color} dice`;
+ if(op.accepts?.outcomes==='failure'&&isSuccessful(die))return `${card.name} requires failed dice`;
+ if(op.accepts?.outcomes==='success'&&!isSuccessful(die))return `${card.name} requires successful dice`;
+ if(op.kind==='recolor_reroll'&&!op.toColor)return 'Recolor requires output color';
+ return null;
 }
 export function applyOperation(state:GameState,card:CardDefinition,die:Die):{old:number|null;next:Die;description:string}{
-  const op=card.operation as Operation;
-  const color=op.kind==='recolor_reroll'?op.toColor!:die.color;
-  const {old,next}=rerollDie(state,die,color);
-  state.operationsUsed[card.id]=(state.operationsUsed[card.id]??0)+1;
-  return {old,next,description:`${card.name}: ${die.id} (${die.color} ${old}) → ${next.id} (${next.color} ${next.value})`};
+ const op=card.operation as Operation;
+ state.operationsUsed[card.id]=(state.operationsUsed[card.id]??0)+1;
+ if(op.kind==='bank'){
+  const group=groupMembers(state,die);
+  for(const d of group)d.zone='Stored';
+  return{old:die.value,next:die,description:`${card.name}: banked ${group.length} linked ${die.color} ${die.value} dice for next turn`};
+ }
+ const color=op.kind==='recolor_reroll'?op.toColor!:die.color;
+ const count=groupMembers(state,die).length;
+ const {old,next}=rerollDie(state,die,color);
+ return{old,next,description:`${card.name}: transformed ${count} linked dice from ${die.color} ${old} → ${next.color} ${next.value} (${groupMembers(state,next).length} dice)`};
 }

@@ -1,5 +1,5 @@
-import type {CardDefinition,Condition,Die,GameState,Workspace,Action,ActionCost} from '../domain/types.js';
-import {successValue,availableSuccesses,checkPayment} from '../engine/rules/dice.js';
+import type {CardDefinition,Condition,Die,GameState,Workspace,Action,ActionCost,PaymentSlot} from '../domain/types.js';
+import {isSuccessful,availableSuccesses,checkPayment,layoutPayment,wholeGroups} from '../engine/rules/dice.js';
 import {contributions,totals,matchesThreshold,thresholdShortfall} from '../engine/rules/aspects.js';
 import {recommendedPayment} from '../engine/reducer.js';
 import {operationError} from '../engine/rules/operations.js';
@@ -7,13 +7,15 @@ import {operationError} from '../engine/rules/operations.js';
 export const esc=(v:unknown):string=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]??c));
 export const diceStr=(pool:Record<string,number>|undefined):string=>Object.entries(pool??{}).filter(([,n])=>n>0).map(([c,n])=>`${n} ${c}`).join(' · ')||'No dice';
 export const grantsStr=(gs:{aspectId:string;amount:number}[]|undefined):string=>(gs??[]).map(g=>`+${g.amount} ${g.aspectId}`).join(' · ')||'No guaranteed Aspects';
+export const slotShort=(slot:PaymentSlot):string=>{
+ const color=slot.color==='any'?'ANY':slot.color==='red'?'R':slot.color==='blue'?'B':slot.color==='green'?'G':slot.color==='yellow'?'Y':slot.color==='brown'?'BR':'BASIC';
+ return slot.accepts==='success'?color:slot.accepts==='flexible'?`${color}·FLEX`:`${color}·OPEN`;
+};
 export const costStr=(cost:ActionCost|undefined):string=>{
- if(!cost)return 'Free';
- const colored=Object.entries(cost.colors??{}).filter(([,n])=>Number(n)>0).map(([color,n])=>
-  color==='red'?`R${n}`:color==='blue'?`B${n}`:color==='green'?`G${n}`:`${color} ${n}`);
- if(cost.successes>0)colored.push(`Any ${cost.successes}`);
- if(cost.color)colored.push(`includes ${cost.color}`);
- return colored.join(' + ')||'Free';
+ if(!cost?.slots.length)return 'Free';
+ const groups=new Map<string,number>();
+ for(const slot of cost.slots){const key=slotShort(slot);groups.set(key,(groups.get(key)??0)+1);}
+ return [...groups].map(([key,n])=>n===1?key:(['R','B','G','Y','BR','BASIC'].includes(key)?key+n:key+' ×'+n)).join(' + ');
 };
 export function condStr(c:Condition):string{
   switch(c.kind){case 'always':return 'Always';case 'enemy_count_at_least':return `At least ${c.count} enemies`;case 'approach_grants_aspect':return `Approach grants ≥${c.amount} ${c.aspectId}`;case 'world_card_present':return `${c.worldId} present`;case 'world_counter_at_least':return `${c.worldId}: ≥${c.amount} ${c.counter}`;case 'all':return c.conditions.map(condStr).join(' AND ');case 'any':return c.conditions.map(condStr).join(' OR ');case 'not':return `NOT (${condStr(c.condition)})`}
@@ -21,15 +23,44 @@ export function condStr(c:Condition):string{
 const label=(text:string):string=>text[0]?.toUpperCase()+text.slice(1);
 import {actorArt,heroArt,approachEmblems} from './art.js';
 const portrait=(id:string):string=>actorArt[id]??'./assets/portraits/cultist.svg';
-function dieView(d:Die,selected:Set<string>,active:boolean,compact=false):string{
-  const valid=active&&d.zone==='Pool';
-  return `<button type="button" class="physical-die ${esc(d.color)} ${selected.has(d.id)?'is-staged':''} ${d.zone!=='Pool'?'is-spent':''} ${compact?'compact':''}"
-    data-die="${esc(d.id)}" data-draggable-die="${esc(d.id)}" ${valid?'':'disabled'}
-    aria-label="${esc(`${d.color} die ${d.value??'unrolled'}, ${successValue(d.value)} successes, ${d.source}`)}"
-    title="${esc(`${d.id} · ${d.source} · ${d.zone} · ${d.lineage.join(' → ')||'original'}`)}">
-    <span class="die-number">${d.value===null?'?':d.value}</span><span class="die-pips">${d.value===null?'—':`${successValue(d.value)} ✦`}</span>
-    <span class="die-id">${esc(d.id)}</span></button>`;
+/** A linked pair is one pointer/keyboard drag object, but contains TWO genuine dice.
+ * Every body has the same rolled number; echo faces omit the repeated numeral visually. */
+function dieView(group:Die[],selected:Set<string>,active:boolean,compact=false):string{
+ const d=group[0];if(!d)return '';
+ const valid=active&&group.every(x=>x.zone==='Pool');
+ const chosen=group.some(x=>selected.has(x.id));
+ const common=`data-die="${esc(d.id)}" data-draggable-die="${esc(d.id)}" ${valid?'':'disabled'}`;
+ const label=`${group.length} linked ${d.color} dice, value ${d.value??'unrolled'} on each, ${isSuccessful(d)?'successful':'failed'}, ${d.source}`;
+ const title=esc(`${group.map(x=>x.id).join(' + ')} · ${group.length} real dice · ${d.color} ${d.value??'?'} · ${d.zone} · ${d.source}`);
+ if(group.length===1)return `<button type="button" class="physical-die ${esc(d.color)} ${chosen?'is-staged':''} ${d.zone!=='Pool'?'is-spent':''} ${compact?'compact':''} ${!isSuccessful(d)&&d.value!==null?'failed-die':''}" ${common} aria-label="${esc(label)}" title="${title}">
+  <span class="die-number">${d.value??'?'}</span><span class="die-pips">${d.value===null?'—':isSuccessful(d)?'✓':'×'}</span><span class="die-id">${esc(d.id)}</span></button>`;
+ return `<button type="button" class="linked-dice-token ${esc(d.color)} ${chosen?'is-staged':''} ${d.zone!=='Pool'?'is-spent':''} ${compact?'compact':''} ${!isSuccessful(d)&&d.value!==null?'failed-die':''}" ${common} aria-label="${esc(label)}" title="${title}">
+  <span class="physical-die ${esc(d.color)}"><span class="die-number">${d.value??'?'}</span><span class="die-pips">${isSuccessful(d)?'✓':'×'}</span><span class="die-id">${esc(d.id)}</span></span>
+  <svg class="die-chain" viewBox="0 0 54 22" aria-hidden="true"><g fill="none" stroke="#dbba83" stroke-width="2.7"><ellipse cx="12" cy="11" rx="9" ry="5" transform="rotate(-25 12 11)"/><ellipse cx="27" cy="11" rx="9" ry="5" transform="rotate(-25 27 11)"/><ellipse cx="42" cy="11" rx="9" ry="5" transform="rotate(-25 42 11)"/></g></svg>
+  <span class="physical-die ${esc(d.color)} echo-body"><span class="die-number" aria-hidden="true"> </span><span class="die-pips">${isSuccessful(d)?'✓':'×'}</span><span class="die-id">⛓</span></span>
+ </button>`;
 }
+function diceGroupStrip(dice:Die[],selected:Set<string>,active:boolean,compact=false):string{
+ return wholeGroups(dice).map(g=>dieView(g,selected,active,compact)).join('');
+}
+function paymentSlots(s:GameState,cost:ActionCost,chosen:Die[]):string{
+ if(!cost.slots.length)return '<span class="slot-free">FREE · NO DICE</span>';
+ const layout=layoutPayment(chosen,cost,true);
+ return `<div class="cost-slot-grid">${cost.slots.map((slot,i)=>{
+  const placed=layout?.assignments[i];
+  const dice=(placed?.dieIds??[]).map(id=>s.dice.find(d=>d.id===id)).filter((x):x is Die=>!!x);
+  const color=slot.color==='any'?'any':slot.color;
+  const acceptance=slot.accepts==='success'?'SUCCESS':slot.accepts==='flexible'?'1 SUCCESS / 2 FAIL':'ANY VALUE';
+  const valueText=dice.map(x=>x.linkIndex>0?'✧':String(x.value??'?')).join(' + ');
+  const linked=dice.some(x=>s.dice.filter(d=>d.linkGroup===x.linkGroup).length>1);
+  return `<div class="cost-slot ${esc(color)} ${placed?.complete?'filled':'empty'} ${linked?'has-chain':''}" title="${esc(slotShort(slot))} · ${acceptance}">
+   <div class="slot-label">${esc(color.toUpperCase())}<span>${slot.accepts==='success'?'✓':slot.accepts==='flexible'?'½':'○'}</span></div>
+   <strong>${dice.length?esc(valueText):'+'}</strong>
+   <small>${dice.length?(placed?.complete?'FILLED':'HALF'):`${acceptance}`}</small>
+  </div>`;
+ }).join('')}</div>`;
+}
+
 function enemyPortrait(s:GameState,target:string|null):string{
   return s.actors.map(a=>{
     const dead=a.hpCurrent<=0;
@@ -79,12 +110,14 @@ function tacticCard(c:CardDefinition,s:GameState,selected:string|null,staged:Die
  const active=selected===c.id;
  const paid=committed?.paymentIds.map(id=>s.dice.find(d=>d.id===id)).filter((d):d is Die=>!!d)??[];
  return `<article class="hand-card tactic-hand ${committed?'is-committed':''} ${committed?.status==='resolved'?'is-resolved':''} ${committed?.status==='skipped'?'is-skipped':''} ${active?'prepared':''} ${available?'drop-target':''}" ${available?`data-drop-action="${esc(c.id)}"`:''}>
- ${ready?`<span class="face-kicker">TACTIC · PRE-ROLL</span><h4>${esc(c.name)}</h4><p>${esc(condStr(c.tactic!.condition))}</p><div class="tactic-dice">+ ${esc(diceStr(c.tactic?.addDice))}</div><div class="face-lock">FLIPS INTO ACTION</div>`:
+ ${ready?`<span class="face-kicker">TACTIC · PRE-ROLL</span><h4>${esc(c.name)}</h4><p>${esc(condStr(c.tactic!.condition))}</p><div class="tactic-dice">+ ${esc(diceStr(c.tactic?.addDice))}</div>
+ ${c.tactic?.doubling?`<div class="tactic-double">⛓ DOUBLES ${esc(c.tactic.doubling.when==='exact'?String(c.tactic.doubling.value)+'s':c.tactic.doubling.when==='failure'?'ALL FAILED DICE':c.tactic.doubling.when==='success'?'ALL SUCCESSFUL DICE':'ALL DICE')}${c.tactic.doubling.colors?.length?' · '+esc(c.tactic.doubling.colors.join(', ')):''}</div>`:''}
+ <div class="face-lock">FLIPS INTO ACTION</div>`:
  `<span class="face-kicker">${executing?(committed?.status==='pending'?'READY TO EXECUTE':committed?.status==='resolved'?'RESOLVED':committed?.status==='skipped'?'SKIPPED':'NOT BOUGHT'):committed?'PAID · ASPECTS ACTIVE':'ACTION · BUY PHASE'}</span>
  <h4>${esc(c.name)}</h4><p>${esc(c.action?.description)}</p>
  <div class="action-aspect-grants">✧ ${esc(grantsStr(c.action?.aspectGrants))}</div><div class="action-card-cost">${esc(costStr(c.action?.cost))} · ${esc(c.action?.target.toUpperCase())}</div>
- ${paid.length?`<div class="staged-dice">${paid.map(d=>`<span>${esc(d.color)} ${d.value} <b>${successValue(d.value)}✦</b></span>`).join('')}</div>`:''}
- ${active&&staged.length?`<div class="staged-dice">${staged.map(d=>`<span>${esc(d.color)} ${d.value}</span>`).join('')}</div>`:''}
+ ${paid.length?`<div class="staged-dice">${wholeGroups(paid).map(g=>`<span>${esc(g[0]?.color)} ${g[0]?.value} ${g.length>1?'⛓×'+g.length:''}</span>`).join('')}</div>`:''}
+ ${active&&staged.length?`<div class="staged-dice">${wholeGroups(staged).map(g=>`<span>${esc(g[0]?.color)} ${g[0]?.value} ${g.length>1?'⛓×'+g.length:''}</span>`).join('')}</div>`:''}
  ${available?`<div class="face-drop drop-target" data-drop-action="${esc(c.id)}">DROP DICE TO STAGE</div>`:''}
  ${committed&&allocating?`<button class="face-button" data-unallocate="${esc(c.id)}">↶ Unpay / edit</button>`:
  `<button class="face-button" data-card="${esc(c.id)}" ${!available&&!pending?'disabled':''}>${pending?'Execute / Skip':available?'Buy Action':committed?.status.toUpperCase()??'NOT BOUGHT'}</button>`}`}
@@ -95,14 +128,15 @@ function paymentPanel(s:GameState,w:Workspace,selectedId:string|null,selectedDic
  const c=w.cards.find(x=>x.id===selectedId&&x.action);if(!c?.action)return '';
  const a=c.action;
  if(s.phase==='actions'){
-  const chosen=Array.from(selectedDice).map(id=>s.dice.find(d=>d.id===id)).filter((d):d is Die=>!!d&&d.zone==='Pool');
-  const successes=chosen.reduce((n,d)=>n+successValue(d.value),0),issue=checkPayment(chosen,a.cost);
-  const suggestion=recommendedPayment(s,w,c.id);
-  return `<div class="payment-live"><div class="payment-top"><div><small>PAY BEFORE EXECUTION</small><strong>${esc(c.name)}</strong></div><button class="quiet" data-clear-card>× Close</button></div>
-  <p class="drawer-rule">Cost: <b>${esc(costStr(a.cost))}</b>. Buying contributes ${esc(grantsStr(a.aspectGrants))} to ALL Actions.</p>
-  <div class="payment-info"><span>${successes} successes staged</span><button class="quiet" data-auto-pay ${!suggestion?'disabled':''}>Auto-pay</button></div>
-  <div class="payment-slot drop-target" data-drop-action="${esc(c.id)}">${chosen.length?chosen.map(d=>`<button class="staged-die" data-unstage-die="${esc(d.id)}">${esc(d.color)} ${d.value}<span>×</span></button>`).join(''):'Drop dice here to stage payment'}</div>
-  <small class="payment-validation">${esc(issue??'✓ Sufficient payment')}</small>
+ const chosen=s.dice.filter(d=>d.zone==='Pool'&&selectedDice.has(d.id));
+ const issue=checkPayment(chosen,a.cost,s.dice),suggestion=recommendedPayment(s,w,c.id);
+ const groupCount=wholeGroups(chosen).length;
+ return `<div class="payment-live"><div class="payment-top"><div><small>PAY WITH PHYSICAL DICE</small><strong>${esc(c.name)}</strong></div><button class="quiet" data-clear-card>× Close</button></div>
+  <p class="drawer-rule"><b>${esc(costStr(a.cost))}</b> · ${esc(grantsStr(a.aspectGrants))} contributed when bought. Linked dice cannot be split.</p>
+  <div class="payment-info"><span>${chosen.length} dice · ${groupCount} movable ${groupCount===1?'group':'groups'} staged</span><button class="quiet" data-auto-pay ${!suggestion?'disabled':''}>Auto-pay</button></div>
+  <div class="payment-slot drop-target" data-drop-action="${esc(c.id)}">${paymentSlots(s,a.cost,chosen)}</div>
+  <div class="payment-staged">${wholeGroups(chosen).map(g=>`<button class="staged-die" data-unstage-die="${esc(g[0]!.id)}" title="Return this entire group to the pool">${esc(g[0]!.color)} ${g[0]!.value} ${g.length>1?'⛓ ×'+g.length:''}<span>×</span></button>`).join('')||'<small>Click or drag dice from the tray onto these slots.</small>'}</div>
+  <small class="payment-validation ${issue?'':'good'}">${esc(issue??'✓ Every slot is filled')}</small>
   <button class="primary execute-button" data-allocate ${issue?'disabled':''}>Pay and add to turn →</button></div>`;
  }
  if(s.phase==='executing'){
@@ -143,7 +177,7 @@ export function renderLab(s:GameState,w:Workspace,args:{selectedCard:string|null
  const tactics=w.cards.filter(c=>c.kind==='tactic_action'&&w.loadout.includes(c.id));
  const free=s.dice.filter(d=>d.zone==='Pool'&&(!args.selectedCard||!args.selectedDice.has(d.id)));
  const staged=s.dice.filter(d=>args.selectedDice.has(d.id)&&d.zone==='Pool');
- const onCard=s.dice.filter(d=>d.zone==='On Card'),spent=s.dice.filter(d=>d.zone==='Spent');
+ const onCard=s.dice.filter(d=>d.zone==='On Card'),spent=s.dice.filter(d=>d.zone==='Spent'),stored=s.dice.filter(d=>d.zone==='Stored');
  const pending=s.committedActions.filter(c=>c.status==='pending').length;
  return `<div class="tabletop-layout"><div class="tabletop-phase"><div><p class="eyebrow">ENCOUNTER / TURN ${s.turn} / ${esc(s.phase.toUpperCase())}</p>
  <h2>${ready?'Choose your approach':allocating?'Build your entire turn':executing?'Execute in any order':'Preparing your turn'}</h2>
@@ -160,11 +194,12 @@ export function renderLab(s:GameState,w:Workspace,args:{selectedCard:string|null
  <div class="foe-column"><span class="battle-small-title">THREATS · CLICK TO TARGET · RANGE SHOWN ON CARDS</span><div class="foe-row">${enemyPortrait(s,args.target)}</div></div></div>
  <aside class="world-lane" aria-label="Clues and world cards"><div class="world-summary"><div class="world-clue-metric"><span>CLUES SECURED</span><strong>${s.player.clues}</strong></div><p>${esc(w.encounter.description)}</p></div><div class="battle-small-title">WORLD CARDS · CLICK TO TARGET</div><div class="world-row">${worldCard(s,args.target)}</div></aside></section>
  <section class="tabletop-resource" aria-label="Resources"><div class="resource-left">${aspectRibbon(s,w)}${nativePowers(s,w)}</div>
- <div class="resource-right"><div class="ribbon-title"><span>⬡ DICE / ATTRIBUTES</span><small>${free.length} free · ${availableSuccesses(s)} successes · ${onCard.length} allocated · ${spent.length} paid</small></div>
- <div class="physical-dice-tray">${free.length?free.map(d=>dieView(d,args.selectedDice,allocating)).join(''):`<span class="dice-placeholder">${ready?'Choose an Approach to roll.':executing?'Dice have been paid; execute the Action queue.':'No free dice available.'}</span>`}</div>
- ${onCard.length?`<div class="spent-strip"><small>ALLOCATED</small>${onCard.map(d=>dieView(d,args.selectedDice,false,true)).join('')}</div>`:''}
- ${spent.length?`<div class="spent-strip"><small>PAID</small>${spent.map(d=>dieView(d,args.selectedDice,false,true)).join('')}</div>`:''}
- <p class="resource-hint">${allocating?'Drag dice onto an Action to pay, or use Operations. Dice do not grant Aspects.':executing?'Actions and innate Spirit powers execute in any order. Skipped Actions keep Aspects.':'Dice and Aspects are completely separate systems.'}</p></div></section>
+ <div class="resource-right"><div class="ribbon-title"><span>⬡ DICE / ATTRIBUTES</span><small>${free.length} free dice · ${availableSuccesses(s)} successful · ${onCard.length} allocated · ${spent.length} paid</small></div>
+ <div class="physical-dice-tray">${free.length?diceGroupStrip(free,args.selectedDice,allocating):`<span class="dice-placeholder">${ready?'Choose an Approach to roll.':executing?'Dice have been paid; execute the Action queue.':'No free dice available.'}</span>`}</div>
+ ${onCard.length?`<div class="spent-strip"><small>ALLOCATED</small>${diceGroupStrip(onCard,args.selectedDice,false,true)}</div>`:''}
+ ${spent.length?`<div class="spent-strip"><small>PAID</small>${diceGroupStrip(spent,args.selectedDice,false,true)}</div>`:''}
+ ${stored.length?`<div class="spent-strip"><small>BANKED · RETURNS NEXT ROLL</small>${diceGroupStrip(stored,args.selectedDice,false,true)}</div>`:''}
+ <p class="resource-hint">${allocating?'Linked dice drag together. Flexible slots take a success or TWO failed dice. Operations can reroll or bank a group. Dice do not grant Aspects.':executing?'Actions and innate Spirit powers execute in any order. Skipped Actions keep Aspects.':'On a 10, a die doubles into a chained pair. Some Tactics double 9s or failures. Dice never grant Aspects.'}</p></div></section>
  ${s.committedActions.length?`<section class="commitment-summary" aria-label="Action commitments"><strong>${executing?'COMMITTED':'DRAFT'} TURN</strong><span>${s.committedActions.map(x=>{const c=w.cards.find(c=>c.id===x.cardId);return`${esc(c?.name??x.cardId)} · ${x.status}`}).join(' • ')}</span><small>${esc(Object.entries(totals(contributions(s,w))).filter(([,v])=>v).map(([k,v])=>`${k} ${v}`).join(' · '))}</small></section>`:''}
  ${(allocating||executing)&&args.selectedCard?`<aside class="action-drawer" role="dialog" aria-modal="false" aria-label="${allocating?'Pay for Action':'Execute Action'}"><div class="drawer-kicker">${allocating?'ACTION PAYMENT':'ACTION EXECUTION'} <span>ESC TO DISMISS</span></div>${paymentPanel(s,w,args.selectedCard,args.selectedDice,args.target)}</aside>`:''}
  <section class="tabletop-hand ${ready?'pre-roll':'action-phase'}"><div class="hand-head"><div><p class="eyebrow">01 / NATIVE CARDS</p><h3>${ready?'Approach choices':allocating?'Operations + paid Action combinations':'Committed Actions · execute or skip'}</h3></div><span>${ready?'CHOOSE ONE':allocating?'PAY FIRST':'ASPECTS ARE LOCKED'}</span></div>

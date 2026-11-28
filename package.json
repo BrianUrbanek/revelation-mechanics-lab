@@ -1,7 +1,7 @@
 {
   "name": "revelation-mechanics-lab",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "description": "Local-first experimental rules and card design lab for Revelation",
   "scripts": {
