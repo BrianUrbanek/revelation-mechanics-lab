@@ -1,6 +1,18 @@
-# Revelation Mechanics Lab — Tabletop Prototype (v0.2)
+# Revelation Mechanics Lab — Whole-Turn Combo Prototype (v0.5)
 
 An intentionally lightweight, playable **Revelation** design lab, published as a static GitHub Pages site. It uses the Godot prototype's interaction grammar (physical dice, tray-resident Operations, targetable world cards) while keeping a **separate modular rules engine** for rapid iteration. It is not the production Godot runtime or a claim that the experimental mechanics are canonical.
+
+> **CURRENT RULES (v0.5, schema 3):** [Turn Design Contract](docs/Revelation_Mechanics_Lab_v0.5_Turn_Contract.md) · [Technical Contract](docs/Revelation_Mechanics_Lab_v0.5_Technical_Contract.md). Earlier GDD/TDD and v0.2–v0.4 deltas remain **historical**; they are not current instructions for dice-derived Aspects, single-action payment, or targeting before execution.
+
+## Playable v0.5 turn
+**Approach → Tactics/roll → dice Operations → pay for multiple Actions → Commit Turn → execute/skip in any order + free Spirit powers → End Turn.**
+
+- Dice have colors (pseudo-attributes), nonfungible payments, and rolled successes. **Dice NEVER grant Aspects.** A Red 10 contributes two Red successes and can pay an R2 cost.
+- Only **selected Approaches and purchased Actions** grant Aspects. Every bought Action contributes to every other bought Action's bonuses and to innate Spirit powers, whether or not the Action ever executes.
+- Targets are selected when an effect **executes**, not when its dice are assigned. Skipping/fizzling an Action keeps its Aspect contribution.
+- Mara's **Concentrated Fire** costs R2, deals five damage to one enemy, but with Wrath 2 + Dread 1 changes scope to **five damage to every enemy in the selected range band**.
+- Paying for Grim Forecast adds Dread, and Raven's Advance can pull the Ash Hound into the Cultist's band before the attack resolves. Order matters for target configuration, not for generating Aspects.
+- Press **Commit Turn** after you've purchased Actions; you may also commit zero Actions to access an Approach-based free innate.
 
 ## Play online
 
@@ -87,3 +99,7 @@ At desktop widths the combatants are grouped tightly together instead of being p
 ## v0.4.2 contextual Action drawer
 
 The permanent Prepared Action bar has been removed from the tabletop. Clicking an Action or dragging a die onto an Action opens a compact, non-modal right-side payment drawer with payment progress, staged dice, target selection, Auto-pay and Resolve. Clear or Escape dismisses the drawer and returns staged dice to the pool. Successfully resolving an Action automatically closes the drawer. The drawer temporarily overlays the upper encounter/world area but stays away from the primary dice and card interaction zone. Operations still resolve directly from their cards. Gameplay rules and deterministic replay are unchanged.
+
+## Source of truth
+
+The current v0.5 TypeScript engine, schema v3, [Turn Design Contract](docs/Revelation_Mechanics_Lab_v0.5_Turn_Contract.md), and [Technical Contract](docs/Revelation_Mechanics_Lab_v0.5_Technical_Contract.md) are normative for the Lab. The old v0.1 GDD/TDD and v0.2-v0.4 deltas are preserved for design history, but their one-Action-at-a-time and dice-listener assumptions are superseded.
