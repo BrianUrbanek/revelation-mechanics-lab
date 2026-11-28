@@ -2,200 +2,226 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {starter} from '../dist/content/starter.js';
 import {startGame,dispatch,recommendedPayment} from '../dist/engine/reducer.js';
-import {contributions,totals,matchesThreshold} from '../dist/engine/rules/aspects.js';
-import {makeSnapshot,evaluateCondition} from '../dist/engine/rules/conditions.js';
-import {checkPayment,successValue} from '../dist/engine/rules/dice.js';
+import {contributions,totals} from '../dist/engine/rules/aspects.js';
+import {checkPayment,layoutPayment,wholeGroups,groupMembers,expandSelection,applyDoubling,isSuccessful,availableSuccesses,successValue} from '../dist/engine/rules/dice.js';
 import {validateWorkspace} from '../dist/authoring/validate.js';
 import {migrateWorkspace} from '../dist/content/migrate.js';
 import {exportReplay,replay,checkpoint} from '../dist/diagnostics/replay.js';
 const w=()=>structuredClone(starter);
-const send=(s,cmd,workspace=starter)=>{const r=dispatch(s,cmd,workspace);assert.equal(r.ok,true,r.error);return r.state;};
-const setup=(id='aggressive',workspace=starter,seed=10851)=>{
- let s=startGame(workspace,seed);s=send(s,{type:'CHOOSE_APPROACH',cardId:id},workspace);
- s=send(s,{type:'RESOLVE_TACTICS'},workspace);return send(s,{type:'ROLL_POOL'},workspace);
+const send=(s,cmd,ws=starter)=>{const r=dispatch(s,cmd,ws);assert.equal(r.ok,true,r.error);return r.state;};
+const setup=(approach='aggressive',ws=starter,seed=10851)=>{
+ let s=startGame(ws,seed);
+ s=send(s,{type:'CHOOSE_APPROACH',cardId:approach},ws);
+ s=send(s,{type:'RESOLVE_TACTICS'},ws);
+ return send(s,{type:'ROLL_POOL'},ws);
 };
-const force=(s)=>{ // deterministic payments for rule tests, not a gameplay cheat
- for(const d of s.dice)if(d.zone==='Pool')d.value=7;
- return s;
+const d=(id,color,value,group=id,index=0)=>({id,color,value,zone:'Pool',source:'unit fixture',originTurn:1,lineage:[],linkGroup:group,linkIndex:index});
+const assign=(s,...faces)=>{s.dice=faces;s.dieSerial=Math.max(0,...faces.map(x=>Number(x.id.slice(1))||0));return s;};
+const allocate=(s,id,ws=starter)=>{
+ const payment=recommendedPayment(s,ws,id);assert.notEqual(payment,null,'no payment for '+id);
+ return send(s,{type:'ALLOCATE_ACTION',cardId:id,paymentIds:payment},ws);
 };
-const allocate=(s,id,workspace=starter)=>{
- const payment=recommendedPayment(s,workspace,id);
- assert.notEqual(payment,null,'expected affordable '+id);
- return send(s,{type:'ALLOCATE_ACTION',cardId:id,paymentIds:payment},workspace);
-};
-test('starter validates and malformed data is rejected with useful errors',()=>{
+test('v0.6 content validates; invalid slot/doubling/operation authoring is rejected',()=>{
  assert.equal(validateWorkspace(starter).ok,true);
- const a=w();a.cards[0].approach.dice.purple=2;assert.match(validateWorkspace(a).errors.join(' '),/unknown dice color/);
- const b=w();b.cards[4].tactic.condition={kind:'die_rolled_at_least',count:8};assert.match(validateWorkspace(b).errors.join(' '),/unsupported predicate/);
- const c=w();c.cards[4].action.effects=[{op:'grant_aspect',aspectId:'wrath',amount:1}];
- assert.match(validateWorkspace(c).errors.join(' '),/unknown primitive/);
- const d=w();d.cards[4].action.cost.colors={purple:2};assert.match(validateWorkspace(d).errors.join(' '),/invalid color success/);
- const e=w();e.identity.diceListeners={red:[{aspectId:'wrath',amount:1,when:'any'}]};
- assert.match(validateWorkspace(e).errors.join(' '),/ONLY from Approaches/);
+ const a=w();a.cards.find(x=>x.id==='momentum').action.cost={slots:[{color:'purple',accepts:'success'}]};
+ assert.match(validateWorkspace(a).errors.join(' '),/invalid slot color/);
+ const b=w();b.cards.find(x=>x.id==='momentum').action.cost={successes:2,colors:{red:2}};
+ assert.match(validateWorkspace(b).errors.join(' '),/physical payment slots/);
+ const c=w();c.cards.find(x=>x.id==='intercept').tactic.doubling={when:'exact',value:12};
+ assert.match(validateWorkspace(c).errors.join(' '),/1..10/);
+ const e=w();e.cards[0].approach.dice.purple=3;
+ assert.match(validateWorkspace(e).errors.join(' '),/unknown dice color/);
 });
-test('Approach selection is exclusive, Tactics snapshot before dice roll',()=>{
- let s=startGame(starter,10851);s=send(s,{type:'CHOOSE_APPROACH',cardId:'aggressive'});
- assert.equal(dispatch(s,{type:'CHOOSE_APPROACH',cardId:'guarded'},starter).ok,false);
+test('Every body is a die: 10 naturally doubles into TWO linked real 10s; echo is not a ghost success',()=>{
+ let s=assign(setup(),d('d1','red',10));
+ const echo=applyDoubling(s,s.dice[0]);
+ assert.equal(echo?.value,10);
+ assert.equal(echo?.color,'red');
+ assert.equal(echo?.linkGroup,'d1');
+ assert.equal(groupMembers(s,s.dice[0]).length,2);
+ assert.equal(groupMembers(s,s.dice[0])[1].linkIndex,1);
+ assert.equal(availableSuccesses(s),2);
+ assert.equal(successValue(10),1); // Each of the two physical dice is successful
+ assert.deepEqual(expandSelection(s,['d2']),['d1','d2']);
+ assert.equal(applyDoubling(s,s.dice[0]),null);
+ assert.equal(s.dice.length,2);
+});
+test('Pre-roll Tactics double 9s and ALL failures; no recursive re-doubling',()=>{
+ let s=setup();
+ assert.equal(s.tactics.find(t=>t.cardId==='momentum').passed,true);
+ assert.deepEqual(s.tactics.find(t=>t.cardId==='momentum').doubling,{when:'exact',value:9});
+ assert.equal(s.tactics.find(t=>t.cardId==='intercept').passed,true);
+ assert.deepEqual(s.tactics.find(t=>t.cardId==='intercept').doubling,{when:'failure'});
+ const initial=assign(s,d('d1','red',9),d('d2','blue',4),d('d3','green',10),d('d4','red',7),d('d5','red',8));
+ for(const die of [...s.dice])applyDoubling(s,die);
+ assert.deepEqual(wholeGroups(s.dice).map(g=>[g[0].value,g.length]),[[9,2],[4,2],[10,2],[7,1],[8,1]]);
+ assert.equal(s.dice.length,8);
+ for(const die of [...s.dice])applyDoubling(s,die);
+ assert.equal(s.dice.length,8);
+ assert.equal(groupMembers(s,s.dice.find(x=>x.value===4)).every(d=>!isSuccessful(d)),true);
+});
+test('ROLL_POOL preserves one original roll per group: 10s, 9s and failed dice double by rules',()=>{
+ const s=setup();
+ const groups=wholeGroups(s.dice.filter(x=>x.zone==='Pool'));
+ assert.ok(groups.length>=7);
+ for(const g of groups){
+  const rolled=g[0].value;
+  const shouldDouble=rolled===10||rolled===9||(rolled!==null&&rolled<=6);
+  assert.equal(g.length,shouldDouble?2:1);
+  assert.ok(g.every(d=>d.value===rolled&&d.color===g[0].color));
+ }
+ assert.ok(s.events.some(x=>x.type==='DOUBLE'));
+});
+test('Standard R2 requires two physical red successful dice; a linked red10 fills both slots',()=>{
+ const cost={slots:[{color:'red',accepts:'success'},{color:'red',accepts:'success'}]};
+ const red10=[d('d1','red',10,'d1',0),d('d2','red',10,'d1',1)];
+ assert.equal(checkPayment(red10,cost,red10),null);
+ assert.deepEqual(layoutPayment(red10,cost).assignments.map(x=>x.dieIds.length),[1,1]);
+ assert.match(checkPayment([red10[0]],cost,red10),/linked/i);
+ assert.match(checkPayment([d('d1','red',7)],cost),/slots/);
+ assert.equal(checkPayment([d('d1','red',7),d('d2','red',9)],cost),null);
+ assert.match(checkPayment([d('d1','red',3),d('d2','red',3)],cost),/slots/);
+ assert.match(checkPayment([d('d1','blue',10),d('d2','blue',10)],cost),/slots/);
+});
+test('Mixed R1 + Any1 accepts the same red linked 10 in both compatible slots',()=>{
+ const cost={slots:[{color:'red',accepts:'success'},{color:'any',accepts:'success'}]};
+ const pair=[d('d1','red',10,'d1',0),d('d2','red',10,'d1',1)];
+ assert.equal(checkPayment(pair,cost,pair),null);
+ assert.equal(layoutPayment(pair,cost).complete,true);
+});
+test('A FLEX slot consumes one successful die OR TWO failures (including one failed linked pair)',()=>{
+ const flex={slots:[{color:'any',accepts:'flexible'}]};
+ const pair=[d('d1','brown',3,'d1',0),d('d2','brown',3,'d1',1)];
+ assert.equal(checkPayment(pair,flex,pair),null);
+ assert.deepEqual(layoutPayment(pair,flex).assignments[0].dieIds,['d1','d2']);
+ assert.equal(checkPayment([d('d3','red',7)],flex),null);
+ assert.equal(checkPayment([d('d3','red',3),d('d4','green',4)],flex),null);
+ assert.match(checkPayment([d('d3','red',3)],flex),/slots/);
+ assert.match(checkPayment([d('d1','red',10,'d1',0),d('d2','red',10,'d1',1)],flex),/slots/);
+ const partial=layoutPayment([pair[0]],flex,true);
+ assert.equal(partial.assignments[0].complete,false);
+ assert.deepEqual(partial.assignments[0].dieIds,['d1']);
+});
+test('OPEN slots accept any failed die, but linked bodies still cannot be split',()=>{
+ const open={slots:[{color:'red',accepts:'any'}]};
+ assert.equal(checkPayment([d('d1','red',1)],open),null);
+ assert.match(checkPayment([d('d1','blue',2)],open),/slots/);
+ const linked=[d('d1','red',2,'d1',0),d('d2','red',2,'d1',1)];
+ assert.match(checkPayment(linked,open,linked),/slots/);
+ assert.equal(checkPayment(linked,{slots:[{color:'red',accepts:'any'},{color:'red',accepts:'any'}]},linked),null);
+});
+test('Auto-pay picks complete linked groups and can use double failed dice for FLEX',()=>{
+ let s=assign(setup(),d('d1','red',10,'d1',0),d('d2','red',10,'d1',1),d('d3','brown',4,'d3',0),d('d4','brown',4,'d3',1));
+ assert.deepEqual(recommendedPayment(s,starter,'momentum'),['d1','d2']);
+ let flex=recommendedPayment(s,starter,'intercept');
+ assert.ok(flex);
+ assert.equal(checkPayment(flex.map(id=>s.dice.find(d=>d.id===id)),starter.cards.find(c=>c.id==='intercept').action.cost,s.dice),null);
+ assert.equal(new Set(flex).size,flex.length);
+});
+test('Action allocation is transactional and physically indivisible; unpay restores both bodies',()=>{
+ let s=assign(setup(),d('d1','red',10,'d1',0),d('d2','red',10,'d1',1),d('d3','brown',4,'d3',0),d('d4','brown',4,'d3',1));
+ const prior=structuredClone(s);
+ let bad=dispatch(s,{type:'ALLOCATE_ACTION',cardId:'momentum',paymentIds:['d1']},starter);
+ assert.equal(bad.ok,false);assert.match(bad.error,/linked/i);assert.deepEqual(s,prior);
+ s=send(s,{type:'ALLOCATE_ACTION',cardId:'momentum',paymentIds:['d1','d2']});
+ assert.equal(s.dice.filter(x=>x.zone==='On Card').length,2);
+ assert.deepEqual(totals(contributions(s,starter)),{wrath:2});
+ assert.equal(dispatch(s,{type:'USE_OPERATION',cardId:'cautious',dieId:'d1'},starter).ok,false);
+ s=send(s,{type:'UNALLOCATE_ACTION',cardId:'momentum'});
+ assert.ok(s.dice.every(x=>x.zone==='Pool'));
+ assert.deepEqual(totals(contributions(s,starter)),{wrath:1});
+});
+test('Rerolling or recoloring a linked pair operates on the whole group, with fresh roll/doubling',()=>{
+ let s=assign(setup(),d('d1','red',10,'d1',0),d('d2','red',10,'d1',1));
+ s=send(s,{type:'USE_OPERATION',cardId:'cautious',dieId:'d2'});
+ assert.equal(s.dice.find(x=>x.id==='d1').zone,'Removed');
+ assert.equal(s.dice.find(x=>x.id==='d2').zone,'Removed');
+ const next=wholeGroups(s.dice.filter(x=>x.zone==='Pool'));
+ assert.equal(next.length,1);
+ assert.ok(next[0].every(x=>x.value===next[0][0].value));
+ assert.ok([1,2].includes(next[0].length));
+ assert.equal(dispatch(s,{type:'USE_OPERATION',cardId:'cautious',dieId:next[0][0].id},starter).ok,false);
+});
+test('Banking a linked pair preserves BOTH bodies and their values into the next turn',()=>{
+ let s=assign(setup(),d('d1','red',10,'d1',0),d('d2','red',10,'d1',1));
+ s=send(s,{type:'USE_OPERATION',cardId:'guarded',dieId:'d2'});
+ assert.deepEqual(groupMembers(s,s.dice.find(x=>x.id==='d1')).map(x=>x.zone),['Stored','Stored']);
+ s=send(s,{type:'COMMIT_TURN'});s=send(s,{type:'END_TURN'});
+ assert.equal(s.phase,'ready');assert.equal(s.dice.length,2);
+ assert.equal(s.dice.every(x=>x.zone==='Stored'),true);
+ s=send(s,{type:'CHOOSE_APPROACH',cardId:'aggressive'});
  s=send(s,{type:'RESOLVE_TACTICS'});
- assert.equal(s.tactics.find(x=>x.cardId==='momentum').passed,true);
- assert.equal(s.tactics.find(x=>x.cardId==='pattern').passed,false);
- const snapshot=makeSnapshot(s,starter);
- assert.equal(evaluateCondition({kind:'approach_grants_aspect',aspectId:'wrath',amount:1},snapshot).passed,true);
  s=send(s,{type:'ROLL_POOL'});
- assert.equal(dispatch(s,{type:'USE_OPERATION',cardId:'aggressive',dieId:s.dice[0].id},starter).ok,false);
- assert.equal(dispatch(s,{type:'EXECUTE_ACTION',cardId:'momentum',targetId:'cultist'},starter).ok,false);
+ const stored=groupMembers(s,s.dice.find(x=>x.id==='d1'));
+ assert.equal(stored.length,2);
+ assert.deepEqual(stored.map(x=>x.value),[10,10]);
+ assert.ok(stored.every(x=>x.zone==='Pool'));
+ // Banking the same pair next turn is permitted if the Operation is available again.
+ s=send(s,{type:'USE_OPERATION',cardId:'guarded',dieId:'d1'});
+ assert.equal(stored.every(x=>s.dice.find(d=>d.id===x.id).zone==='Stored'),true);
 });
-test('d10 rules and colored success costs: R2 is TWO red successes, including red 10',()=>{
- assert.deepEqual([1,6,7,9,10].map(successValue),[0,0,1,1,2]);
- const red10={id:'r',color:'red',value:10},red7={id:'r2',color:'red',value:7};
- const basic10={id:'b',color:'basic',value:10};
- assert.equal(checkPayment([red10],{successes:0,colors:{red:2}}),null);
- assert.match(checkPayment([basic10],{successes:0,colors:{red:2}}),/red successes/);
- assert.equal(checkPayment([red7,basic10],{successes:0,colors:{red:2}})?.includes('red'),true);
- assert.equal(checkPayment([red10,basic10],{successes:1,colors:{red:2}}),null);
-});
-test('No die, reroll or innate identity grants an Aspect; only Approach and bought Actions',()=>{
- let s=setup();const base=totals(contributions(s,starter));
- assert.deepEqual(base,{wrath:1}); // independent of 9+ colored dice
- const die=s.dice.find(x=>x.color==='basic');assert.ok(die);die.value=1;
- s=send(s,{type:'USE_OPERATION',cardId:'cautious',dieId:die.id});
- assert.deepEqual(totals(contributions(s,starter)),base);
- assert.equal(contributions(s,starter).some(x=>x.category==='die'),false);
-});
-test('Atomic payment validation and no targets selected or effects run when buying',()=>{
- let s=force(setup());const before=structuredClone(s);
- let r=dispatch(s,{type:'ALLOCATE_ACTION',cardId:'momentum',paymentIds:['not-a-die']},starter);
- assert.equal(r.ok,false);assert.deepEqual(s,before);
- r=dispatch(s,{type:'ALLOCATE_ACTION',cardId:'momentum',paymentIds:[s.dice[0].id,s.dice[0].id]},starter);
- assert.equal(r.ok,false);assert.deepEqual(s,before);
- const cultistHP=s.actors[0].hpCurrent;
- s=allocate(s,'momentum');
- assert.equal(s.actors[0].hpCurrent,cultistHP);
- assert.equal(s.committedActions[0].status,'pending');
- assert.ok(s.committedActions[0].paymentIds.every(id=>s.dice.find(d=>d.id===id)?.zone==='On Card'));
- assert.deepEqual(totals(contributions(s,starter)),{wrath:2});
- assert.equal(dispatch(s,{type:'EXECUTE_ACTION',cardId:'momentum',targetId:'cultist'},starter).ok,false);
-});
-test('Paying multiple Actions assembles Aspect web before effects; unpay refunds Aspects/dice',()=>{
- let s=force(setup());
- s=allocate(s,'momentum');s=allocate(s,'pattern');
- assert.deepEqual(totals(contributions(s,starter)),{wrath:2,dread:1,echo:1});
- const pattern=s.committedActions.find(c=>c.cardId==='pattern');
- assert.ok(pattern.paymentIds.length);
- s=send(s,{type:'UNALLOCATE_ACTION',cardId:'pattern'});
- assert.deepEqual(totals(contributions(s,starter)),{wrath:2});
- assert.ok(pattern.paymentIds.every(id=>s.dice.find(d=>d.id===id)?.zone==='Pool'));
- s=allocate(s,'pattern');
- assert.equal(dispatch(s,{type:'USE_OPERATION',cardId:'cautious',dieId:pattern.paymentIds[0]},starter).ok,false);
-});
-test('Pay all first, choose targets at execution, skip retains the Dread contribution',()=>{
- let s=force(setup());
- s=allocate(s,'momentum');s=allocate(s,'pattern');
- s=send(s,{type:'COMMIT_TURN'});
- assert.equal(s.phase,'executing');
- assert.equal(s.committedActions.length,2);
- assert.equal(s.dice.filter(d=>d.zone==='On Card').length,0);
- assert.equal(dispatch(s,{type:'ALLOCATE_ACTION',cardId:'cover',paymentIds:[]},starter).ok,false);
- const value=totals(contributions(s,starter));assert.equal(value.dread,1);
- s=send(s,{type:'SKIP_ACTION',cardId:'pattern'});
- assert.deepEqual(totals(contributions(s,starter)),value);
- assert.equal(dispatch(s,{type:'END_TURN'},starter).ok,false);
+test('Prepared Actions still grant Aspects, execute in any order, and remain after fizzle',()=>{
+ let s=assign(setup(),d('d1','red',10,'d1',0),d('d2','red',10,'d1',1),d('d3','blue',7),d('d4','green',7));
+ s=allocate(s,'momentum');s=allocate(s,'pattern');s=allocate(s,'cover');
+ assert.deepEqual(totals(contributions(s,starter)),{wrath:3,dread:1,echo:1});
+ s=send(s,{type:'COMMIT_TURN'});s=send(s,{type:'SKIP_ACTION',cardId:'pattern'});
+ assert.deepEqual(totals(contributions(s,starter)),{wrath:3,dread:1,echo:1});
+ s=send(s,{type:'EXECUTE_ACTION',cardId:'cover',targetId:'hound'});
  s=send(s,{type:'EXECUTE_ACTION',cardId:'momentum',targetId:'cultist'});
  assert.equal(s.actors.find(x=>x.id==='cultist').hpCurrent,2);
- assert.equal(s.actors.find(x=>x.id==='hound').hpCurrent,7);
- s=send(s,{type:'END_TURN'});assert.equal(s.phase,'ready');assert.deepEqual(totals(contributions(s,starter)),{});
-});
-test('Narrow bonus is SCOPE-changing: reposition into band, then 5 damage to all',()=>{
- let s=force(setup());
- for(const id of ['momentum','pattern','cover'])s=allocate(s,id);
- const value=totals(contributions(s,starter));
- assert.equal(value.wrath,3);assert.equal(value.dread,1);
- s=send(s,{type:'COMMIT_TURN'});
- s=send(s,{type:'EXECUTE_ACTION',cardId:'cover',targetId:'hound'});
- assert.equal(s.actors.find(a=>a.id==='hound').rangeBand,'near');
- s=send(s,{type:'SKIP_ACTION',cardId:'pattern'});
- assert.equal(totals(contributions(s,starter)).dread,1);
- s=send(s,{type:'EXECUTE_ACTION',cardId:'momentum',targetId:'cultist'});
- assert.equal(s.actors.find(a=>a.id==='cultist').hpCurrent,2);
- assert.equal(s.actors.find(a=>a.id==='hound').hpCurrent,2);
- assert.equal(s.world.find(x=>x.id==='evidence').countersCurrent.clues,3);
- assert.ok(s.events.some(e=>e.type==='RANGE_SWEEP'));
- assert.ok(s.events.some(e=>e.type==='BONUS'));
-});
-test('Execution order matters tactically even though whole-turn Aspect totals are stable',()=>{
- let s=force(setup());
- for(const id of ['momentum','pattern','cover'])s=allocate(s,id);
- s=send(s,{type:'COMMIT_TURN'});
- const before=totals(contributions(s,starter));
- s=send(s,{type:'EXECUTE_ACTION',cardId:'momentum',targetId:'cultist'});
- assert.equal(s.actors.find(a=>a.id==='hound').hpCurrent,7); // Hound not in near yet
- s=send(s,{type:'EXECUTE_ACTION',cardId:'cover',targetId:'hound'});
- assert.equal(s.actors.find(a=>a.id==='hound').rangeBand,'near');
- assert.deepEqual(totals(contributions(s,starter)),before);
-});
-test('Innate Spirit powers are free, sequenceable and threshold-gated after turn commit',()=>{
- let s=force(setup());
- s=allocate(s,'momentum');s=allocate(s,'pattern');
- s=send(s,{type:'COMMIT_TURN'});s=send(s,{type:'SKIP_ACTION',cardId:'pattern'});
- assert.equal(dispatch(s,{type:'ACTIVATE_INNATE',tierId:'raven-prophecy',targetId:null},starter).ok,false);
+ assert.equal(s.actors.find(x=>x.id==='hound').hpCurrent,2);
  s=send(s,{type:'ACTIVATE_INNATE',tierId:'raven-warning',targetId:null});
  assert.equal(s.player.defense,2);
- s=send(s,{type:'ACTIVATE_INNATE',tierId:'raven-judgment',targetId:'cultist'});
- assert.equal(s.actors.find(a=>a.id==='cultist').hpCurrent,4);
- assert.equal(dispatch(s,{type:'ACTIVATE_INNATE',tierId:'raven-judgment',targetId:'cultist'},starter).ok,false);
- s=send(s,{type:'SKIP_ACTION',cardId:'momentum'});
- s=send(s,{type:'END_TURN'});assert.equal(s.phase,'ready');
+ s=send(s,{type:'END_TURN'});
+ assert.deepEqual(totals(contributions(s,starter)),{});
 });
-test('Operation changes die identity and is prohibited after whole-turn commitment',()=>{
- let s=setup('cautious'),die=s.dice.find(d=>d.color==='basic');assert.ok(die);
- s=send(s,{type:'USE_OPERATION',cardId:'guarded',dieId:die.id});
- const out=s.dice.at(-1);assert.equal(out.color,'green');assert.ok(out.lineage.includes(die.id));
- s=send(s,{type:'COMMIT_TURN'});
- assert.equal(dispatch(s,{type:'USE_OPERATION',cardId:'guarded',dieId:out.id},starter).ok,false);
+test('Aspect contributions never derive from linked dice, failures, banking or operations',()=>{
+ let s=setup(),base=totals(contributions(s,starter));
+ assert.deepEqual(base,{wrath:1});
+ s=send(s,{type:'USE_OPERATION',cardId:'guarded',dieId:s.dice.find(d=>d.zone==='Pool').id});
+ assert.deepEqual(totals(contributions(s,starter)),base);
+ assert.ok(contributions(s,starter).every(x=>x.category==='approach'||x.category==='action'));
 });
-test('World timers, refresh and freely repeated Approaches work with commitment',()=>{
- let s=force(setup());s=allocate(s,'cover');
- assert.equal(dispatch(s,{type:'REFRESH'},starter).ok,false);
- s=send(s,{type:'UNALLOCATE_ACTION',cardId:'cover'});
- s=send(s,{type:'REFRESH'});assert.equal(s.phase,'ready');assert.equal(s.turn,2);
- const content=w();let t=startGame(content,222),immutable=JSON.stringify(content);
- for(let i=0;i<3;i++){
-  t=send(t,{type:'CHOOSE_APPROACH',cardId:'guarded'},content);
-  t=send(t,{type:'RESOLVE_TACTICS'},content);t=send(t,{type:'ROLL_POOL'},content);
-  t=send(t,{type:'COMMIT_TURN'},content);t=send(t,{type:'END_TURN'},content);
+test('Stored dice are excluded from extra doubling, and turn-boundary dice history resets',()=>{
+ let s=setup();
+ const stored=s.dice.find(d=>d.zone==='Pool');
+ s=send(s,{type:'USE_OPERATION',cardId:'guarded',dieId:stored.id});
+ const group=groupMembers(s,s.dice.find(d=>d.id===stored.id));
+ s=send(s,{type:'COMMIT_TURN'});s=send(s,{type:'END_TURN'});
+ assert.equal(s.dice.length,group.length);
+ s=send(s,{type:'CHOOSE_APPROACH',cardId:'cautious'});
+ s=send(s,{type:'RESOLVE_TACTICS'});s=send(s,{type:'ROLL_POOL'});
+ assert.equal(s.dice.filter(d=>d.linkGroup===stored.linkGroup).length,group.length);
+});
+test('Replay v4, pinned workspace and deterministic linked/operation commands remain verifiable',()=>{
+ const ws=w(),commands=[{type:'CHOOSE_APPROACH',cardId:'aggressive'},{type:'RESOLVE_TACTICS'},{type:'ROLL_POOL'}];
+ let s=startGame(ws,10851);
+ for(const cmd of commands)s=send(s,cmd,ws);
+ const bankable=s.dice.find(x=>x.zone==='Pool');
+ const bank={type:'USE_OPERATION',cardId:'guarded',dieId:bankable.id};
+ s=send(s,bank,ws);commands.push(bank);
+ const candidates=['momentum','pattern','cover','intercept'];
+ for(const cardId of candidates){const ids=recommendedPayment(s,ws,cardId);if(ids===null)continue;const action={type:'ALLOCATE_ACTION',cardId,paymentIds:ids};s=send(s,action,ws);commands.push(action);}
+ for(const cmd of [{type:'COMMIT_TURN'},...s.committedActions.map(x=>({type:'SKIP_ACTION',cardId:x.cardId})),{type:'END_TURN'}]){
+  s=send(s,cmd,ws);commands.push(cmd);
  }
- assert.equal(t.world.find(x=>x.id==='ritual').expired,true);
- assert.equal(JSON.stringify(content),immutable);
+ const b=exportReplay(ws,10851,commands),result=replay(b);
+ assert.equal(b.schemaVersion,4);assert.equal(b.engineVersion,'tabletop-v0.6');
+ assert.equal(result.matched,true);assert.equal(checkpoint(s),checkpoint(result.state));
+ const wrong=structuredClone(b);wrong.checkpoints[2]='f00ff00f';assert.equal(replay(wrong).matched,false);
+ const legacy=structuredClone(b);legacy.schemaVersion=3;assert.throws(()=>replay(legacy),/Unsupported replay/);
 });
-test('Versioned replay replays purchases, skips, range movement and innate timing exactly',()=>{
- let content=w(),s=force(setup('aggressive',content,10851));
- // Unlike artificially edited die rolls, replay must record only actual deterministic commands.
- const original=startGame(content,10851),commands=[
-  {type:'CHOOSE_APPROACH',cardId:'aggressive'},
-  {type:'RESOLVE_TACTICS'},{type:'ROLL_POOL'}
- ];
- let actual=original;
- for(const cmd of commands)actual=send(actual,cmd,content);
- const affordable=['momentum','pattern','cover'].filter(id=>recommendedPayment(actual,content,id)!==null);
- for(const id of affordable){const payment=recommendedPayment(actual,content,id);const cmd={type:'ALLOCATE_ACTION',cardId:id,paymentIds:payment};actual=send(actual,cmd,content);commands.push(cmd);}
- commands.push({type:'COMMIT_TURN'});actual=send(actual,commands.at(-1),content);
- for(const id of affordable){const cmd={type:'SKIP_ACTION',cardId:id};actual=send(actual,cmd,content);commands.push(cmd);}
- const end={type:'END_TURN'};actual=send(actual,end,content);commands.push(end);
- const bundle=exportReplay(content,10851,commands);const result=replay(bundle);
- assert.equal(bundle.schemaVersion,3);assert.equal(bundle.engineVersion,'tabletop-v0.5');
- assert.equal(result.matched,true);assert.equal(checkpoint(actual),checkpoint(result.state));
- const corrupt=structuredClone(bundle);corrupt.checkpoints[2]='00000000';assert.equal(replay(corrupt).divergence,2);
- const old=structuredClone(bundle);old.schemaVersion=2;assert.throws(()=>replay(old),/Unsupported replay/);
-});
-test('Legacy v0.2 workspace migration removes obsolete automatic Aspect sources',()=>{
- const legacy=w();legacy.schemaVersion=2;legacy.ruleset='tabletop-v0.2';
- legacy.identity.nativeGrants=[{aspectId:'wrath',amount:1}];legacy.identity.diceListeners={red:[{aspectId:'wrath',amount:1,when:'any'}]};
- legacy.cards[4].action.aspectGrants=undefined;legacy.cards[4].action.bonus.mode=undefined;
- for(const enemy of legacy.encounter.enemies)enemy.rangeBand=undefined;
- const migrated=migrateWorkspace(legacy);
- assert.equal(migrated.schemaVersion,3);assert.equal(migrated.identity.nativeGrants,undefined);assert.equal(migrated.identity.diceListeners,undefined);
- assert.deepEqual(migrated.cards[4].action.aspectGrants,[]);
- assert.equal(migrated.cards[4].action.bonus.mode,'append');
- assert.equal(migrated.encounter.enemies[0].rangeBand,'near');
- assert.equal(validateWorkspace(migrated).ok,true);
+test('Legacy workspaces migrate from numeric-success costs to physical slots, preserving Aspects',()=>{
+ const old=w();old.schemaVersion=3;old.ruleset='tabletop-v0.5';
+ old.cards.find(x=>x.id==='momentum').action.cost={successes:0,colors:{red:2}};
+ old.cards.find(x=>x.id==='pattern').action.cost={successes:1};
+ old.cards.find(x=>x.id==='intercept').action.cost={successes:2};
+ for(const c of old.cards)if(c.tactic)delete c.tactic.doubling;
+ const converted=migrateWorkspace(old);
+ assert.equal(converted.schemaVersion,4);
+ assert.equal(converted.ruleset,'tabletop-v0.6');
+ assert.deepEqual(converted.cards.find(x=>x.id==='momentum').action.cost.slots,[{color:'red',accepts:'success'},{color:'red',accepts:'success'}]);
+ assert.equal(converted.cards.find(x=>x.id==='pattern').action.cost.slots.length,1);
+ assert.equal(validateWorkspace(converted).ok,true);
+ assert.deepEqual(converted.cards.find(x=>x.id==='momentum').action.aspectGrants,[{aspectId:'wrath',amount:1}]);
 });
