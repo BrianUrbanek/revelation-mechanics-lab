@@ -120,7 +120,11 @@ export function layoutPayment(dice:Die[],cost:ActionCost,allowIncomplete=false):
  const assignments:SlotAssignment[]=answer.choices.map((choice,i)=>{
   const dieIds:string[]=[];
   for(const [bi,n] of choice.takes){
-   for(let j=0;j<n;j++)dieIds.push(bins[bi]!.dice[cursors[bi]++]!.id);
+   for(let j=0;j<n;j++){
+    const cursor=cursors[bi]??0,body=bins[bi]?.dice[cursor];
+    if(!body)throw new Error('Dice slot allocation exceeded a physical bucket');
+    dieIds.push(body.id);cursors[bi]=cursor+1;
+   }
   }
   return{slot:slots[i]!,dieIds,complete:choice.complete};
  });

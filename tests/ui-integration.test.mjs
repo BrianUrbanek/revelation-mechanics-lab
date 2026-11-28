@@ -11,7 +11,7 @@ test('whole-turn UI draws linked dice and matching slots while retaining Aspect 
  };
  assert.match(root.innerHTML,/Choose your approach/);
  assert.match(root.innerHTML,/DOUBLES 9/);
- assert.match(root.innerHTML,/DOUBLES FAILURE/);
+ assert.match(root.innerHTML,/DOUBLES ALL FAILED DICE/);
  click('choose','aggressive');
  assert.match(root.innerHTML,/Build your entire turn/);
  assert.match(root.innerHTML,/linked-dice-token/);
