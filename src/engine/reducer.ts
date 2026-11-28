@@ -1,150 +1,166 @@
 import type {CardDefinition,Command,Event,GameState,Transition,Workspace,Effect} from '../domain/types.js';
 import {normalizeSeed} from './rng.js';
-import {appendDice,availableSuccesses,planPayment,rollDice,successValue} from './rules/dice.js';
+import {appendDice,planPaymentCost,checkPayment,rollDice,successValue} from './rules/dice.js';
 import {operationError,applyOperation} from './rules/operations.js';
 import {makeSnapshot,evaluateCondition} from './rules/conditions.js';
 import {contributions,totals,matchesThreshold} from './rules/aspects.js';
 import {advanceWorld,reactToAttack,resolveEffects} from './rules/effects.js';
 import {validateWorkspace} from '../authoring/validate.js';
-export function startGame(workspace:Workspace,seed:number):GameState{
-  const verdict=validateWorkspace(workspace);if(!verdict.ok)throw new Error(verdict.errors.join('\n'));
-  return {phase:'ready',turn:1,seed:normalizeSeed(seed),rng:normalizeSeed(seed),drawIndex:0,dieSerial:0,
-    selectedApproachId:null,
-    cards:workspace.loadout.map(id=>({id,defId:id,zone:'available' as const,usedThisTurn:false})),
-    dice:[],tactics:[],aspectsFromEffects:[],actors:workspace.encounter.enemies.map(a=>({...a,tags:[...a.tags],hpCurrent:a.hp})),
-    world:workspace.encounter.worldCards.map(w=>({...w,countersCurrent:{...w.counters},timerCurrent:w.timer,expired:false})),
-    player:{hp:workspace.encounter.playerHp,maxHp:workspace.encounter.playerHp,defense:0,clues:0},
-    activatedInnates:[],actionsPlayed:0,operationsUsed:{},events:[]};
+export function startGame(w:Workspace,seed:number):GameState{
+ const verdict=validateWorkspace(w);if(!verdict.ok)throw new Error(verdict.errors.join('\n'));
+ return {phase:'ready',turn:1,seed:normalizeSeed(seed),rng:normalizeSeed(seed),drawIndex:0,dieSerial:0,
+  selectedApproachId:null,cards:w.loadout.map(id=>({id,defId:id,zone:'available' as const,usedThisTurn:false})),
+  dice:[],tactics:[],committedActions:[],actors:w.encounter.enemies.map(a=>({...a,tags:[...a.tags],hpCurrent:a.hp})),
+  world:w.encounter.worldCards.map(x=>({...x,countersCurrent:{...x.counters},timerCurrent:x.timer,expired:false})),
+  player:{hp:w.encounter.playerHp,maxHp:w.encounter.playerHp,defense:0,clues:0},activatedInnates:[],actionsPlayed:0,operationsUsed:{},events:[]};
 }
-function error(reason:string):Transition{return {ok:false,error:reason};}
+function error(reason:string):Transition{return{ok:false,error:reason};}
 function addEvent(s:GameState,type:string,message:string,source?:string,details?:Record<string,unknown>):void{
-  const e:Event={seq:s.events.length+1,turn:s.turn,type,message};if(source)e.source=source;if(details)e.details=details;s.events.push(e);
+ const e:Event={seq:s.events.length+1,turn:s.turn,type,message};if(source)e.source=source;if(details)e.details=details;s.events.push(e);
 }
-function getCard(s:GameState,w:Workspace,id:string):CardDefinition|null{
-  const instance=s.cards.find(c=>c.id===id&&c.zone==='available');return instance?w.cards.find(c=>c.id===instance.defId)??null:null;
+function availableCard(s:GameState,w:Workspace,id:string):CardDefinition|null{
+ const ci=s.cards.find(c=>c.id===id&&c.zone==='available');return ci?w.cards.find(c=>c.id===ci.defId)??null:null;
 }
 function canUseEffect(s:GameState,e:Effect,target:string|null):string|null{
-  switch(e.op){
-    case 'damage_enemy':case 'apply_status':if(e.op==='apply_status'&&e.target==='player')return null;
-      return s.actors.some(a=>a.id===target&&a.hpCurrent>0)?null:'Living enemy required';
-    case 'collect_clues':case 'change_world_counter':case 'delay_world_card':{
-      const world=s.world.find(w=>w.id===e.worldId&&!w.expired);if(!world)return `World card ${e.worldId} unavailable`;
-      if(e.op==='delay_world_card'&&world.timerCurrent===null)return 'World card has no active timer';
-      return null;
-    }
-    default:return null;
+ switch(e.op){
+  case 'damage_enemy':case 'damage_range_band':case 'move_enemy_band':return s.actors.some(x=>x.id===target&&x.hpCurrent>0)?null:'Living enemy required';
+  case 'apply_status':return e.target==='player'||s.actors.some(x=>x.id===target&&x.hpCurrent>0)?null:'Living enemy required';
+  case 'collect_clues':case 'change_world_counter':case 'delay_world_card':{
+   const world=s.world.find(x=>x.id===e.worldId&&!x.expired);if(!world)return `World card ${e.worldId} unavailable`;
+   return e.op==='delay_world_card'&&world.timerCurrent===null?'World card has no timer':null;
   }
+  default:return null;
+ }
 }
 export function dispatch(before:GameState,cmd:Command,w:Workspace):Transition{
-  // Reducer is transactional: all mutation happens on a private clone; any rejection returns no new state.
-  const s:GameState=structuredClone(before);
-  const emit=(type:string,message:string,source?:string,details?:Record<string,unknown>)=>addEvent(s,type,message,source,details);
-  if(s.player.hp<=0)return error('Encounter ended: player defeated. Restart to continue.');
-  try{switch(cmd.type){
-    case 'CHOOSE_APPROACH':{
-      if(s.phase!=='ready')return error('Choose an Approach only in READY phase');
-      const c=getCard(s,w,cmd.cardId);if(!c||!['approach_operation','approach_action'].includes(c.kind)||!c.approach)return error('That Approach is not available');
-      s.selectedApproachId=c.id;s.phase='pre_roll_committed';
-      emit('APPROACH',`Committed to ${c.name}: ${Object.entries(c.approach.dice).map(([a,n])=>`${n} ${a}`).join(', ')}`,c.id);
-      for(const g of c.approach.aspectGrants)emit('ASPECT_SOURCE',`${c.name} guarantees ${g.amount} ${g.aspectId}`,c.id);
-      break;
-    }
-    case 'RESOLVE_TACTICS':{
-      if(s.phase!=='pre_roll_committed')return error('Tactics can only resolve after Approach selection');
-      const snapshot=makeSnapshot(s,w);
-      const approach=w.cards.find(c=>c.id===s.selectedApproachId)?.approach;
-      if(!approach)return error('Selected Approach missing');
-      appendDice(s,approach.dice,`Approach: ${s.selectedApproachId}`);
-      for(const cardInst of s.cards){if(cardInst.zone!=='available')continue;
-        const card=w.cards.find(c=>c.id===cardInst.defId);if(!card||card.kind!=='tactic_action'||!card.tactic)continue;
-        const result=evaluateCondition(card.tactic.condition,snapshot);
-        s.tactics.push({cardId:card.id,passed:result.passed,explanation:result.why,addDice:result.passed?{...card.tactic.addDice}:{}});
-        emit('TACTIC',`${card.name} ${result.passed?'TRIGGERED':'did not trigger'} · ${result.why}`,card.id);
-        if(result.passed)appendDice(s,card.tactic.addDice,`Tactic: ${card.name}`);
-      }
-      s.phase='pool_ready';emit('POOL',`Assembled ${s.dice.length} dice from Approach + ${s.tactics.filter(x=>x.passed).length} Tactics`);
-      break;
-    }
-    case 'ROLL_POOL':{
-      if(s.phase!=='pool_ready')return error('Pool must be assembled before rolling');
-      rollDice(s);s.phase='actions';
-      for(const d of s.dice)emit('ROLL',`${d.id} · ${d.color} rolled ${d.value} (${successValue(d.value)} success${successValue(d.value)===1?'':'es'})`,d.source,{id:d.id,value:d.value});
-      emit('ASPECTS',`Aspect totals: ${JSON.stringify(totals(contributions(s,w)))}`);
-      break;
-    }
-    case 'PLAY_ACTION':{
-      if(s.phase!=='actions')return error('Actions may only be played after rolling');
-      const c=getCard(s,w,cmd.cardId);if(!c||s.selectedApproachId===cmd.cardId)return error('Card unavailable (or selected as Approach)');
-      const ci=s.cards.find(x=>x.id===cmd.cardId)!;if(ci.usedThisTurn)return error('Card already used this turn');
-      const action=c.action;if(!action)return error('Card does not have an Action face');
-      if(action.target==='enemy'&&!s.actors.some(a=>a.id===cmd.targetId&&a.hpCurrent>0))return error('Select a living enemy target');
-      if(action.target==='world'&&!s.world.some(a=>a.id===cmd.targetId&&!a.expired))return error('Select an active world card');
-      if(action.target==='world'&&action.effects.some(ef=>'worldId' in ef&&ef.worldId!==cmd.targetId))return error('This authored Action targets a specific world card; choose its listed target');
-      if(action.target==='self'&&cmd.targetId!==null)return error('Self-targeting Action should not specify a target');
-      const ids=cmd.paymentIds;
-      if(new Set(ids).size!==ids.length)return error('Payment repeats a die');
-      const dice=ids.map(id=>s.dice.find(d=>d.id===id));
-      if(dice.some(d=>!d||d.zone!=='Pool'))return error('Payment must use dice in Pool');
-      if(dice.reduce((sum,d)=>sum+successValue(d?.value??null),0)<action.cost.successes)return error('Insufficient successes');
-      if(action.cost.color&&!dice.some(d=>d?.color===action.cost.color))return error(`Must pay with a ${action.cost.color} die`);
-      const max=action.cost.successes;
-      if(max===0&&ids.length) return error('Free Actions should not spend dice');
-      if(max>0&&!ids.length)return error('Select dice to pay Action cost');
-      const eligibleBonus=action.bonus&&matchesThreshold(action.bonus.threshold,totals(contributions(s,w)));
-      for(const ef of [...action.effects,...(eligibleBonus?action.bonus?.effects??[]:[])]){
-        const issue=canUseEffect(s,ef,cmd.targetId);if(issue)return error(issue);
-      }
-      for(const d of dice)if(d)d.zone='Spent';
-      emit('PAYMENT',`${c.name}: spent ${ids.join(', ')||'no dice'} (${dice.reduce((sum,d)=>sum+successValue(d?.value??null),0)} successes)`,c.id);
-      resolveEffects(s,action.effects,cmd.targetId,emit,c.name);
-      if(eligibleBonus&&action.bonus){emit('BONUS',`${c.name}: ${action.bonus.description}`,c.id);resolveEffects(s,action.bonus.effects,cmd.targetId,emit,c.name);}
-      if(action.tags.includes('attack'))reactToAttack(s,emit,c.name);
-      ci.usedThisTurn=true;if(action.lifecycle==='discard_on_use')ci.zone='discard';
-      s.actionsPlayed++;emit('ACTION',`${c.name} resolved`,c.id);
-      break;
-    }
-    case 'ACTIVATE_INNATE':{
-      if(s.phase!=='actions')return error('Innates can be activated after rolling');
-      const tier=w.identity.innateTiers.find(x=>x.id===cmd.tierId);
-      if(!tier)return error('Unknown innate ability');
-      if(s.activatedInnates.includes(tier.id))return error('Innate tier already activated this turn');
-      if(!matchesThreshold(tier.threshold,totals(contributions(s,w))))return error('Aspect threshold unmet');
-      for(const ef of tier.effects){const issue=canUseEffect(s,ef,cmd.targetId);if(issue)return error(issue);}
-      resolveEffects(s,tier.effects,cmd.targetId,emit,tier.name);s.activatedInnates.push(tier.id);
-      emit('INNATE',`${tier.name} activated`,tier.id);break;
-    }
-    case 'USE_OPERATION':{
-      const card=getCard(s,w,cmd.cardId);
-      const die=s.dice.find(d=>d.id===cmd.dieId);
-      const problem=operationError(s,card??undefined,die);
-      if(problem)return error(problem);
-      const result=applyOperation(s,card!,die!);
-      emit('OPERATION',result.description,card!.id,{oldId:die!.id,newId:result.next.id,oldValue:result.old,newValue:result.next.value});
-      emit('ASPECTS',`Aspect totals: ${JSON.stringify(totals(contributions(s,w)))}`);
-      break;
-    }
-    case 'END_TURN':{
-      if(s.phase!=='actions')return error('End Turn available after rolling');
-      advanceWorld(s,emit);resetTurn(s,emit);break;
-    }
-    case 'REFRESH':{
-      if(!['ready','actions'].includes(s.phase))return error('Refresh available before or after rolling, not during preparation');
-      if(s.actionsPlayed>0)return error('Refresh unavailable after playing an Action this turn');
-      const count=s.cards.filter(c=>c.zone==='discard').length;
-      for(const ci of s.cards)ci.zone='available';
-      emit('REFRESH',`Recovered ${count} discarded cards; surrendered turn`);
-      advanceWorld(s,emit);resetTurn(s,emit);break;
-    }
-  }}catch(ex){return error(ex instanceof Error?ex.message:String(ex));}
-  return {ok:true,state:s};
+ const s:GameState=structuredClone(before);
+ const emit=(type:string,message:string,source?:string,details?:Record<string,unknown>)=>addEvent(s,type,message,source,details);
+ if(s.player.hp<=0)return error('Encounter ended: player defeated. Restart.');
+ try{switch(cmd.type){
+  case 'CHOOSE_APPROACH':{
+   if(s.phase!=='ready')return error('Choose an Approach only in READY phase');
+   const c=availableCard(s,w,cmd.cardId);
+   if(!c||!c.kind.startsWith('approach_')||!c.approach)return error('Approach unavailable');
+   s.selectedApproachId=c.id;s.phase='pre_roll_committed';
+   emit('APPROACH',`Chose ${c.name}`,c.id);break;
+  }
+  case 'RESOLVE_TACTICS':{
+   if(s.phase!=='pre_roll_committed')return error('Tactics require Approach selection');
+   const snapshot=makeSnapshot(s,w),approach=w.cards.find(c=>c.id===s.selectedApproachId)?.approach;
+   if(!approach)return error('Selected Approach missing');
+   appendDice(s,approach.dice,`Approach: ${s.selectedApproachId}`);
+   for(const inst of s.cards){if(inst.zone!=='available')continue;
+    const c=w.cards.find(x=>x.id===inst.defId);if(c?.kind!=='tactic_action'||!c.tactic)continue;
+    const r=evaluateCondition(c.tactic.condition,snapshot);
+    s.tactics.push({cardId:c.id,passed:r.passed,explanation:r.why,addDice:r.passed?{...c.tactic.addDice}:{}});
+    emit('TACTIC',`${c.name} ${r.passed?'TRIGGERED':'missed'} · ${r.why}`,c.id);
+    if(r.passed)appendDice(s,c.tactic.addDice,`Tactic: ${c.name}`);
+   }
+   s.phase='pool_ready';emit('POOL',`Assembled ${s.dice.length} dice`);break;
+  }
+  case 'ROLL_POOL':{
+   if(s.phase!=='pool_ready')return error('Pool not assembled');
+   rollDice(s);s.phase='actions';
+   for(const d of s.dice)emit('ROLL',`${d.id} · ${d.color} rolled ${d.value} (${successValue(d.value)} successes)`,d.source,{id:d.id,value:d.value});
+   emit('ASPECTS',`Current Aspect foundation: ${JSON.stringify(totals(contributions(s,w)))}`);break;
+  }
+  case 'USE_OPERATION':{
+   const card=availableCard(s,w,cmd.cardId),die=s.dice.find(x=>x.id===cmd.dieId);
+   const issue=operationError(s,card??undefined,die);if(issue)return error(issue);
+   const result=applyOperation(s,card!,die!);
+   emit('OPERATION',result.description,card!.id,{oldId:die!.id,newId:result.next.id});break;
+  }
+  case 'ALLOCATE_ACTION':{
+   if(s.phase!=='actions')return error('Action payment is only allowed in allocation phase');
+   const card=availableCard(s,w,cmd.cardId);
+   if(!card||!card.action||cmd.cardId===s.selectedApproachId)return error('Action unavailable');
+   if(s.committedActions.some(x=>x.cardId===card.id))return error('Action already allocated');
+   if(new Set(cmd.paymentIds).size!==cmd.paymentIds.length)return error('Repeated die in payment');
+   const dice=cmd.paymentIds.map(id=>s.dice.find(d=>d.id===id));
+   if(dice.some(d=>!d||d.zone!=='Pool'))return error('Payments require free dice in pool');
+   const issue=checkPayment(dice as NonNullable<typeof dice[number]>[],card.action.cost);if(issue)return error(issue);
+   for(const d of dice)if(d)d.zone='On Card';
+   s.committedActions.push({cardId:card.id,paymentIds:[...cmd.paymentIds],status:'pending'});
+   emit('ALLOCATION',`${card.name}: allocated ${cmd.paymentIds.join(', ')||'free'} · +${card.action.aspectGrants.map(g=>g.amount+' '+g.aspectId).join(', ')||'no'} Aspects`,card.id);
+   break;
+  }
+  case 'UNALLOCATE_ACTION':{
+   if(s.phase!=='actions')return error('Allocations are locked after committing the turn');
+   const index=s.committedActions.findIndex(x=>x.cardId===cmd.cardId);if(index<0)return error('Card not allocated');
+   const [removed]=s.committedActions.splice(index,1);
+   for(const id of removed!.paymentIds){const d=s.dice.find(x=>x.id===id);if(!d||d.zone!=='On Card')throw new Error('Allocation corrupted');d.zone='Pool';}
+   emit('UNALLOCATE',`Unallocated ${cmd.cardId}`,cmd.cardId);break;
+  }
+  case 'COMMIT_TURN':{
+   if(s.phase!=='actions')return error('Must allocate Actions before commitment');
+   // Zero-Action commit is allowed: Approach alone may power a free Spirit ability.
+   for(const item of s.committedActions){
+    const ci=s.cards.find(x=>x.id===item.cardId),c=w.cards.find(x=>x.id===item.cardId);
+    if(!ci||!c?.action)throw new Error('Missing committed Action');
+    ci.usedThisTurn=true;if(c.action.lifecycle==='discard_on_use')ci.zone='discard';
+    for(const id of item.paymentIds){const d=s.dice.find(x=>x.id===id);if(!d||d.zone!=='On Card')throw new Error('Broken allocation');d.zone='Spent';}
+   }
+   s.phase='executing';
+   emit('COMMIT',`${s.committedActions.length} Actions paid and committed; ${JSON.stringify(totals(contributions(s,w)))} Aspects locked`);
+   break;
+  }
+  case 'EXECUTE_ACTION':{
+   if(s.phase!=='executing')return error('Actions execute only after committing the turn');
+   const paid=s.committedActions.find(x=>x.cardId===cmd.cardId&&x.status==='pending');
+   if(!paid)return error('Action not committed or already resolved');
+   const c=w.cards.find(x=>x.id===paid.cardId),action=c?.action;
+   if(!action)return error('Missing committed Action definition');
+   if(action.target==='enemy'&&!s.actors.some(a=>a.id===cmd.targetId&&a.hpCurrent>0))return error('Select a living enemy at execution time or skip');
+   if(action.target==='world'&&!s.world.some(a=>a.id===cmd.targetId&&!a.expired))return error('Select an active world card or skip');
+   if(action.target==='world'&&action.effects.some(ef=>'worldId' in ef&&ef.worldId!==cmd.targetId))return error('Choose the authored world-card target');
+   if(action.target==='self'&&cmd.targetId!==null)return error('Self Action requires null target');
+   const bonus=action.bonus&&matchesThreshold(action.bonus.threshold,totals(contributions(s,w)));
+   const effects=bonus&&action.bonus?.mode==='replace'?action.bonus.effects:bonus?[...action.effects,...(action.bonus?.effects??[])]:action.effects;
+   for(const ef of effects){const issue=canUseEffect(s,ef,cmd.targetId);if(issue)return error(issue);}
+   if(bonus&&action.bonus)emit('BONUS',`${c!.name}: ${action.bonus.description}`,c!.id);
+   resolveEffects(s,effects,cmd.targetId,emit,c!.name);
+   if(action.tags.includes('attack'))reactToAttack(s,emit,c!.name);
+   paid.status='resolved';s.actionsPlayed++;emit('ACTION',`${c!.name} executed`,c!.id);break;
+  }
+  case 'SKIP_ACTION':{
+   if(s.phase!=='executing')return error('Cannot skip until turn is committed');
+   const paid=s.committedActions.find(x=>x.cardId===cmd.cardId&&x.status==='pending');
+   if(!paid)return error('Action not pending');
+   paid.status='skipped';emit('ACTION_SKIPPED',`${cmd.cardId} fizzled; Aspects remain active`,cmd.cardId);break;
+  }
+  case 'ACTIVATE_INNATE':{
+   if(s.phase!=='executing')return error('Spirit powers activate only after turn commitment');
+   const tier=w.identity.innateTiers.find(x=>x.id===cmd.tierId);
+   if(!tier)return error('Unknown Spirit power');
+   if(s.activatedInnates.includes(tier.id))return error('Spirit power already activated this turn');
+   if(!matchesThreshold(tier.threshold,totals(contributions(s,w))))return error('Aspect threshold unmet');
+   for(const ef of tier.effects){const issue=canUseEffect(s,ef,cmd.targetId);if(issue)return error(issue);}
+   resolveEffects(s,tier.effects,cmd.targetId,emit,tier.name);s.activatedInnates.push(tier.id);
+   emit('INNATE',`${tier.name} activated`,tier.id);break;
+  }
+  case 'END_TURN':{
+   if(s.phase!=='executing')return error('Commit the turn before ending it');
+   if(s.committedActions.some(c=>c.status==='pending'))return error('Resolve or skip every committed Action first');
+   advanceWorld(s,emit);resetTurn(s,emit);break;
+  }
+  case 'REFRESH':{
+   if(!['ready','actions'].includes(s.phase))return error('Refresh requires READY or allocation phase');
+   if(s.committedActions.length)return error('Unallocate Actions before Refresh');
+   const count=s.cards.filter(c=>c.zone==='discard').length;
+   for(const ci of s.cards)ci.zone='available';
+   emit('REFRESH',`Recovered ${count} discarded cards; surrendered turn`);
+   advanceWorld(s,emit);resetTurn(s,emit);break;
+  }
+ }}catch(ex){return error(ex instanceof Error?ex.message:String(ex));}
+ return{ok:true,state:s};
 }
 function resetTurn(s:GameState,emit:(type:string,message:string,source?:string)=>void):void{
-  const past=s.turn;
-  s.turn++;s.phase='ready';s.selectedApproachId=null;s.dice=[];s.tactics=[];s.aspectsFromEffects=[];s.activatedInnates=[];s.actionsPlayed=0;s.operationsUsed={};
-  s.player.defense=0;for(const card of s.cards)card.usedThisTurn=false;
-  emit('TURN_END',`Turn ${past} complete. Choose the next Approach.`);
+ const past=s.turn;s.turn++;s.phase='ready';s.selectedApproachId=null;s.dice=[];s.tactics=[];s.committedActions=[];
+ s.activatedInnates=[];s.actionsPlayed=0;s.operationsUsed={};s.player.defense=0;
+ for(const ci of s.cards)ci.usedThisTurn=false;
+ emit('TURN_END',`Turn ${past} complete.`);
 }
 export function recommendedPayment(s:GameState,w:Workspace,cardId:string):string[]|null{
-  const c=getCard(s,w,cardId);
-  return c?.action&&c.id!==s.selectedApproachId?planPayment(s,c.action.cost.successes,c.action.cost.color):null;
+ const c=availableCard(s,w,cardId);
+ return c?.action&&c.id!==s.selectedApproachId?planPaymentCost(s,c.action.cost):null;
 }
