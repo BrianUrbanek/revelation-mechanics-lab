@@ -13,10 +13,10 @@ export function fingerprint(value:unknown):string{
 export function checkpoint(state:GameState):string{return fingerprint(state);}
 export function exportReplay(workspace:Workspace,seed:number,commands:Command[]):ReplayBundle{
   let state=startGame(workspace,seed);const hashes=[checkpoint(state)];for(const cmd of commands){const result=dispatch(state,cmd,workspace);if(!result.ok)throw new Error(`Cannot export invalid log: ${result.error}`);state=result.state;hashes.push(checkpoint(state));}
-  return {format:'revelation-mechanics-lab-replay',schemaVersion:2,engineVersion:'tabletop-v0.2',seed,workspace:structuredClone(workspace),contentFingerprint:fingerprint(workspace),startingStateHash:hashes[0]!,commands:structuredClone(commands),checkpoints:hashes};
+  return {format:'revelation-mechanics-lab-replay',schemaVersion:3,engineVersion:'tabletop-v0.5',seed,workspace:structuredClone(workspace),contentFingerprint:fingerprint(workspace),startingStateHash:hashes[0]!,commands:structuredClone(commands),checkpoints:hashes};
 }
 export function replay(bundle:ReplayBundle):{state:GameState;hashes:string[];matched:boolean;divergence:number|null}{
-  if(bundle.format!=='revelation-mechanics-lab-replay'||bundle.schemaVersion!==2||bundle.engineVersion!=='tabletop-v0.2')throw new Error('Unsupported replay format/version');
+  if(bundle.format!=='revelation-mechanics-lab-replay'||bundle.schemaVersion!==3||bundle.engineVersion!=='tabletop-v0.5')throw new Error('Unsupported replay format/version');
   if(fingerprint(bundle.workspace)!==bundle.contentFingerprint)throw new Error('Pinned workspace fingerprint mismatch');
   const verdict=validateWorkspace(bundle.workspace);if(!verdict.ok)throw new Error(verdict.errors.join('\n'));
   let state=startGame(bundle.workspace,bundle.seed);const hashes=[checkpoint(state)];

@@ -1,13 +1,20 @@
 import type {Workspace} from '../domain/types.js';
-/** Non-destructive V0.1 migration: keep bespoke Approach/Action cards as exceptions.
- * This prevents saved player-authored Actions from disappearing during the v0.2 UI redesign. */
+/** Imported legacy workspaces are upgraded to the commitment schema. Former die/identity
+ * Aspect grants are deliberately NOT carried into the new rules: v0.5 has no such sources. */
 export function migrateWorkspace(value:unknown):unknown{
-  if(!value||typeof value!=='object'||Array.isArray(value))return value;
-  const v=value as {format?:string;schemaVersion?:number;ruleset?:string};
-  if(v.format==='revelation-mechanics-lab'&&v.schemaVersion===1&&v.ruleset==='baseline-v0'){
-    const copy=structuredClone(v) as Workspace;
-    copy.schemaVersion=2;copy.ruleset='tabletop-v0.2';
-    return copy;
-  }
-  return value;
+ if(!value||typeof value!=='object'||Array.isArray(value))return value;
+ const v=value as {format?:string;schemaVersion?:number;ruleset?:string};
+ if(v.format!=='revelation-mechanics-lab')return value;
+ if(v.schemaVersion===3)return value;
+ if(v.schemaVersion!==1&&v.schemaVersion!==2)return value;
+ const next=structuredClone(value) as Record<string,any>;
+ next.schemaVersion=3;next.ruleset='tabletop-v0.5';
+ if(next.identity){delete next.identity.nativeGrants;delete next.identity.diceListeners;}
+ for(const card of next.cards??[]){
+  if(!card.action)continue;
+  card.action.aspectGrants=card.action.aspectGrants??[];
+  if(card.action.bonus)card.action.bonus.mode=card.action.bonus.mode??'append';
+ }
+ for(const enemy of next.encounter?.enemies??[])enemy.rangeBand=enemy.rangeBand??'near';
+ return next as Workspace;
 }
