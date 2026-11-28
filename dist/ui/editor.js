@@ -14,7 +14,7 @@ export function renderEditor(w, cardId) {
     const world = cond?.kind === 'world_card_present' || cond?.kind === 'world_counter_at_least' ? cond.worldId : 'evidence';
     const counter = cond?.kind === 'world_counter_at_least' ? cond.counter : 'clues';
     const op = c.operation;
-    return `<div class="editor-wrap"><div class="editor-lede"><p class="eyebrow">DESIGN WORKSPACE / V0.2</p>
+    return `<div class="editor-wrap"><div class="editor-lede"><p class="eyebrow">DESIGN WORKSPACE / V0.5</p>
     <h2>Author freely. Test immediately.</h2><p>Two default card families: <b>Approach / Operation</b> and <b>Tactic / Action</b>. Update either face independently, validate, and restart the experiment. The full workspace JSON remains available for structural experiments.</p></div>
     <div class="editor-grid"><section class="panel"><div class="panel-head"><div><p class="eyebrow">CARD CATALOG</p><h3>Choose a source</h3></div><span class="counter-pill">${w.loadout.length} / 8 equipped</span></div>
     <div class="catalog-list">${w.cards.map(x => `<button data-edit="${esc(x.id)}" class="catalog-item ${x.id === c.id ? 'active' : ''}"><span class="type-symbol">${x.kind.startsWith('approach_') ? '✦' : '✧'}</span><span><b>${esc(x.name)}</b><small>${esc(x.kind === 'approach_operation' ? 'Approach / Operation' : x.kind === 'approach_action' ? 'Approach / Action (exception)' : 'Tactic / Action')} · ${esc(x.provenance)}</small></span>${w.loadout.includes(x.id) ? '<i>●</i>' : ''}</button>`).join('')}</div>
@@ -32,17 +32,21 @@ export function renderEditor(w, cardId) {
       <label class="field-label">COUNTER<input id="edit-condition-counter" value="${esc(counter)}"/></label></div>
       <label class="field-label">ADD DICE <small>color:count, comma-separated</small><input id="edit-dice" value="${esc(pairs(c.tactic?.addDice))}" placeholder="red:1"/></label>
       <p class="micro">Current predicate: ${esc(condStr(c.tactic.condition))}</p>`}
-    <div class="divider-line"></div><div class="subheading">${op ? 'Operation face' : 'Action face'} <span class="micro">POST-ROLL INTERACTION</span></div>
+    <div class="divider-line"></div><div class="subheading">${op ? 'Operation face' : 'Action face'} <span class="micro">TURN ALLOCATION / EXECUTION</span></div>
     ${op ? `<label class="field-label">OPERATION DESCRIPTION<textarea id="edit-operation-desc" rows="2">${esc(op.description)}</textarea></label>
       <div class="field-pair"><label class="field-label">PRIMITIVE<select id="edit-operation-kind">${option('reroll', op.kind, 'Reroll in place')}${option('recolor_reroll', op.kind, 'Change color and reroll')}</select></label>
       <label class="field-label">USES PER TURN<input id="edit-operation-uses" type="number" min="1" max="10" value="${op.usesPerTurn}"/></label></div>
       <div class="field-pair"><label class="field-label">ACCEPTED COLORS <small>Empty means any color</small><input id="edit-operation-colors" value="${esc(op.accepts?.colors?.join(', ') ?? '')}" placeholder="red, basic"/></label>
       <label class="field-label">ACCEPTED ROLLS<select id="edit-operation-outcomes">${['any', 'failure', 'success'].map(x => option(x, op.accepts?.outcomes ?? 'any')).join('')}</select></label></div>
       <label class="field-label">OUTPUT COLOR <small>Used only by Change color + reroll</small><select id="edit-operation-to-color">${['basic', 'red', 'blue', 'green', 'brown', 'yellow'].map(x => option(x, op.toColor ?? 'yellow')).join('')}</select></label>
-      <p class="micro">These operations transform die identity. The original die stops contributing Aspects; the replacement is rolled and its Aspects are recalculated.</p>` :
+      <p class="micro">Operations transform die identity and rolled successes. Dice never grant Aspects; only the selected Approach and Actions you pay for do.</p>` :
         `<label class="field-label">ACTION DESCRIPTION<textarea id="edit-desc" rows="2">${esc(c.action?.description)}</textarea></label>
       <div class="field-pair"><label class="field-label">COST (SUCCESSES)<input id="edit-cost" type="number" min="0" max="30" value="${c.action?.cost.successes ?? 0}"/></label>
       <label class="field-label">TARGET<select id="edit-target">${['enemy', 'world', 'self'].map(x => option(x, c.action?.target ?? 'enemy')).join('')}</select></label></div>
+      <div class="field-pair">
+      <label class="field-label">COLORED SUCCESS REQUIREMENTS <small>red:2, blue:1; additive to generic cost</small><input id="edit-color-cost" value="${esc(pairs(c.action?.cost.colors))}" placeholder="red:2"/></label>
+      <label class="field-label">ASPECTS PROVIDED WHEN PAID <small>wrath:1, dread:1</small><input id="edit-action-aspects" value="${esc((c.action?.aspectGrants ?? []).map(x => x.aspectId + ':' + x.amount).join(', '))}" placeholder="wrath:1"/></label></div>
+      <label class="field-label">ADVANCED: ASPECT BONUS (JSON) <small>Includes threshold, mode: replace/append, and effects. Empty = none.</small><textarea id="edit-bonus" class="code-editor" spellcheck="false" rows="5">${esc(c.action?.bonus ? JSON.stringify(c.action.bonus, null, 2) : '')}</textarea></label>
       <div class="field-pair"><label class="field-label">LIFECYCLE<select id="edit-lifecycle">${['discard_on_use', 'retained_reusable', 'retained_once_per_turn'].map(x => option(x, c.action?.lifecycle ?? 'discard_on_use')).join('')}</select></label>
       <label class="field-label">ACTION TAGS<input id="edit-tags" value="${esc(c.action?.tags.join(', '))}" placeholder="attack, investigation"/></label></div>
       <div class="subheading">Action recipe <span class="micro">Starter primitives</span></div>
@@ -50,7 +54,7 @@ export function renderEditor(w, cardId) {
       <label class="field-label">STRENGTH<input id="recipe-amount" type="number" min="1" max="30" value="2"/></label></div>
       <button type="button" class="secondary wide" data-apply-recipe>Apply recipe to Action</button>
       <label class="field-label">ADVANCED: ACTION EFFECTS (JSON)<textarea id="edit-effects" class="code-editor" spellcheck="false" rows="7">${esc(JSON.stringify(c.action?.effects ?? [], null, 2))}</textarea></label>
-      <p class="micro">Recipe overwrites basic Action effects. Conditional bonuses remain unchanged unless edited in workspace JSON.</p>`}
+      <p class="micro">Recipe overwrites basic Action effects; the Aspect bonus is editable above. No execution effect may dynamically grant Aspects.</p>`}
     <button class="primary wide" type="submit">Validate, save and restart experiment</button></form></section></div>
     <section class="panel workspace-editor"><div class="panel-head"><div><p class="eyebrow">POWER TOOLS</p><h3>Workspace JSON</h3></div><span class="micro">Versioned definitions · full control</span></div>
       <p class="encounter-desc">Edit the complete card library, identity rules, Aspects and encounter. Validation blocks malformed operations, predicates and effects; applying restarts the run.</p>

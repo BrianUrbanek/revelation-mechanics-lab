@@ -4,7 +4,7 @@ import {startGame,dispatch} from '../engine/reducer.js';
 import {validateWorkspace} from '../authoring/validate.js';
 import {migrateWorkspace} from '../content/migrate.js';
 import {checkpoint,exportReplay,replay} from '../diagnostics/replay.js';
-const STORAGE='revelation-mechanics-lab-v0';
+const STORAGE='revelation-mechanics-lab-v0.5'; // Deliberately starts a fresh lab; legacy v0.2 saved data remains untouched.
 export class Session {
   workspace:Workspace=structuredClone(starter);
   seed=10851;

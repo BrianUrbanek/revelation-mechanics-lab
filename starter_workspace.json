@@ -1,147 +1,95 @@
 {
   "format": "revelation-mechanics-lab",
-  "schemaVersion": 2,
-  "ruleset": "tabletop-v0.2",
+  "schemaVersion": 3,
+  "ruleset": "tabletop-v0.5",
   "aspects": [
     {
       "id": "wrath",
       "name": "Wrath",
-      "note": "Force, immediacy, conflict"
+      "note": "Escalation, decisive violence, breaking through resistance. NOT a red die."
     },
     {
       "id": "insight",
       "name": "Insight",
-      "note": "Observation, pattern recognition, evidence"
+      "note": "Revelation, interpretation, opportunity in knowledge."
     },
     {
       "id": "aegis",
       "name": "Aegis",
-      "note": "Protection, endurance, resistance"
+      "note": "Preservation, protection, holding the line."
     },
     {
       "id": "weave",
       "name": "Weave",
-      "note": "Conversion and complex relationships"
+      "note": "Transformation, manipulation of relationships and circumstances."
     },
     {
       "id": "oath",
       "name": "Oath",
-      "note": "Persistence and maintained commitments"
+      "note": "Commitment, persistence, the price of promises."
     },
     {
       "id": "spark",
       "name": "Spark",
-      "note": "Surges, opportunity and momentum"
+      "note": "Ignition, sudden opportunity, beginnings."
     },
     {
       "id": "dread",
       "name": "Dread",
-      "note": "Fear and unsettling power"
+      "note": "Fear, foreboding, unsettling authority and suppression."
     },
     {
       "id": "echo",
       "name": "Echo",
-      "note": "Timing, memory, recurrence"
+      "note": "Timing, memory, recurrence and prophecy."
     }
   ],
   "identity": {
     "id": "mara-lab",
-    "name": "Mara · Experimental Identity",
-    "description": "Illustrative build only. Aspect names, grants and abilities are provisional.",
-    "nativeGrants": [
-      {
-        "aspectId": "wrath",
-        "amount": 1
-      }
-    ],
-    "diceListeners": {
-      "red": [
-        {
-          "aspectId": "wrath",
-          "amount": 1,
-          "when": "any"
-        },
-        {
-          "aspectId": "spark",
-          "amount": 1,
-          "when": "success"
-        }
-      ],
-      "blue": [
-        {
-          "aspectId": "insight",
-          "amount": 1,
-          "when": "any"
-        },
-        {
-          "aspectId": "echo",
-          "amount": 1,
-          "when": "even"
-        }
-      ],
-      "green": [
-        {
-          "aspectId": "aegis",
-          "amount": 1,
-          "when": "any"
-        },
-        {
-          "aspectId": "oath",
-          "amount": 1,
-          "when": "success"
-        }
-      ],
-      "brown": [
-        {
-          "aspectId": "oath",
-          "amount": 1,
-          "when": "any"
-        },
-        {
-          "aspectId": "dread",
-          "amount": 1,
-          "when": "ten"
-        }
-      ],
-      "yellow": [
-        {
-          "aspectId": "weave",
-          "amount": 1,
-          "when": "any"
-        },
-        {
-          "aspectId": "spark",
-          "amount": 1,
-          "when": "ten"
-        }
-      ]
-    },
+    "name": "Mara · Morrigan (experimental)",
+    "description": "Spirit powers respond ONLY to the selected Approach plus paid Actions; no die-generated Aspects.",
     "innateTiers": [
       {
         "id": "raven-warning",
-        "name": "Raven’s Warning",
+        "name": "Raven's Warning",
         "threshold": {
-          "wrath": 3
+          "wrath": 1
         },
-        "description": "Once per turn: gain 1 defense.",
+        "description": "Free: gain 2 defense.",
         "effects": [
           {
             "op": "grant_defense",
-            "amount": 1
+            "amount": 2
           }
         ]
       },
       {
         "id": "raven-judgment",
-        "name": "Raven’s Judgment",
+        "name": "Morrigan's Claim",
         "threshold": {
-          "wrath": 4,
-          "weave": 1
+          "wrath": 2,
+          "dread": 1
         },
-        "description": "Once per turn: deal 2 damage to an enemy.",
+        "description": "Free: deal 3 damage to every enemy in a selected enemy’s range band.",
         "effects": [
           {
-            "op": "damage_enemy",
+            "op": "damage_range_band",
+            "amount": 3
+          }
+        ]
+      },
+      {
+        "id": "raven-prophecy",
+        "name": "Raven's Prophecy",
+        "threshold": {
+          "insight": 1,
+          "echo": 1
+        },
+        "description": "Free: secure 2 available clues.",
+        "effects": [
+          {
+            "op": "collect_clues",
+            "worldId": "evidence",
             "amount": 2
           }
         ]
@@ -151,27 +99,29 @@
   "encounter": {
     "id": "warehouse",
     "name": "The Silent Warehouse",
-    "description": "A cult cell is destroying evidence while a ritual destabilizes. Recover clues or eliminate the threats.",
+    "description": "The cultist is near; the Ash Hound is farther away. Move them into the same band before sweeping both.",
     "playerHp": 16,
     "enemies": [
       {
         "id": "cultist",
         "name": "Cultist",
-        "hp": 5,
+        "hp": 7,
         "intentDamage": 2,
         "tags": [
           "human",
           "ritualist"
-        ]
+        ],
+        "rangeBand": "near"
       },
       {
         "id": "hound",
         "name": "Ash Hound",
-        "hp": 4,
-        "intentDamage": 1,
+        "hp": 7,
+        "intentDamage": 2,
         "tags": [
           "beast"
-        ]
+        ],
+        "rangeBand": "middle"
       }
     ],
     "worldCards": [
@@ -179,9 +129,9 @@
         "id": "evidence",
         "name": "Fragile Testimony",
         "owner": "environment",
-        "description": "Starts with 3 clues. Each aggressive player action destroys 1 clue. Investigation can collect what remains.",
+        "description": "Starts with 4 clues. Every aggressive Action that actually executes destroys one.",
         "counters": {
-          "clues": 3
+          "clues": 4
         },
         "timer": null,
         "onAttack": {
@@ -193,7 +143,7 @@
         "id": "ritual",
         "name": "Cracking Seal",
         "owner": "scenario",
-        "description": "A dangerous fracture pulses after 3 turns. Delay its resolution to buy time.",
+        "description": "The seal fractures on turn 3. Delay it, or suffer a surge.",
         "counters": {
           "stability": 2
         },
@@ -215,7 +165,7 @@
       "provenance": "bespoke",
       "approach": {
         "dice": {
-          "red": 3,
+          "red": 5,
           "basic": 2
         },
         "aspectGrants": [
@@ -244,9 +194,9 @@
       "provenance": "bespoke",
       "approach": {
         "dice": {
-          "blue": 2,
-          "yellow": 1,
-          "basic": 2
+          "blue": 3,
+          "yellow": 2,
+          "basic": 3
         },
         "aspectGrants": [
           {
@@ -269,7 +219,8 @@
       "approach": {
         "dice": {
           "green": 3,
-          "basic": 1
+          "brown": 2,
+          "basic": 2
         },
         "aspectGrants": [
           {
@@ -280,7 +231,7 @@
       },
       "operation": {
         "kind": "recolor_reroll",
-        "description": "Steady Breath · Turn a Basic die into a Green die and reroll.",
+        "description": "Steady Breath · Turn a Basic die Green and reroll.",
         "usesPerTurn": 1,
         "accepts": {
           "colors": [
@@ -297,10 +248,10 @@
       "provenance": "bespoke",
       "approach": {
         "dice": {
-          "brown": 1,
-          "red": 1,
-          "blue": 1,
-          "basic": 2
+          "brown": 2,
+          "red": 2,
+          "blue": 2,
+          "basic": 1
         },
         "aspectGrants": [
           {
@@ -311,14 +262,14 @@
       },
       "operation": {
         "kind": "recolor_reroll",
-        "description": "Transmute · Turn any die into Yellow and reroll.",
+        "description": "Transmute · Turn any die Yellow and reroll.",
         "usesPerTurn": 1,
         "toColor": "yellow"
       }
     },
     {
       "id": "momentum",
-      "name": "Momentum",
+      "name": "Concentrated Fire",
       "kind": "tactic_action",
       "provenance": "shared",
       "tactic": {
@@ -331,10 +282,19 @@
         }
       },
       "action": {
-        "description": "Close Strike · Deal 1 damage.",
+        "description": "R2: deal 5 damage to a target. With Wrath 2 + Dread 1: deal 5 to ALL enemies in its range band.",
         "cost": {
-          "successes": 1
+          "successes": 0,
+          "colors": {
+            "red": 2
+          }
         },
+        "aspectGrants": [
+          {
+            "aspectId": "wrath",
+            "amount": 1
+          }
+        ],
         "target": "enemy",
         "tags": [
           "attack"
@@ -342,15 +302,29 @@
         "effects": [
           {
             "op": "damage_enemy",
-            "amount": 1
+            "amount": 5
           }
         ],
+        "bonus": {
+          "threshold": {
+            "wrath": 2,
+            "dread": 1
+          },
+          "description": "Morrigan claims the whole range band",
+          "mode": "replace",
+          "effects": [
+            {
+              "op": "damage_range_band",
+              "amount": 5
+            }
+          ]
+        },
         "lifecycle": "discard_on_use"
       }
     },
     {
       "id": "pattern",
-      "name": "Pattern Recognition",
+      "name": "Grim Forecast",
       "kind": "tactic_action",
       "provenance": "shared",
       "tactic": {
@@ -364,75 +338,20 @@
         }
       },
       "action": {
-        "description": "Gather testimony. Collect up to 2 clues.",
+        "description": "Any 1: suppress a target. Commit for Dread 1 and Echo 1, even if you skip its effect.",
         "cost": {
-          "successes": 2
+          "successes": 1
         },
-        "target": "world",
-        "tags": [
-          "investigation"
-        ],
-        "effects": [
+        "aspectGrants": [
           {
-            "op": "collect_clues",
-            "amount": 2,
-            "worldId": "evidence"
+            "aspectId": "dread",
+            "amount": 1
+          },
+          {
+            "aspectId": "echo",
+            "amount": 1
           }
         ],
-        "lifecycle": "discard_on_use"
-      }
-    },
-    {
-      "id": "cover",
-      "name": "Cover Story",
-      "kind": "tactic_action",
-      "provenance": "shared",
-      "tactic": {
-        "condition": {
-          "kind": "world_card_present",
-          "worldId": "evidence"
-        },
-        "addDice": {
-          "green": 1
-        }
-      },
-      "action": {
-        "description": "Take cover. Gain 4 defense.",
-        "cost": {
-          "successes": 2
-        },
-        "target": "self",
-        "tags": [
-          "defense"
-        ],
-        "effects": [
-          {
-            "op": "grant_defense",
-            "amount": 4
-          }
-        ],
-        "lifecycle": "discard_on_use"
-      }
-    },
-    {
-      "id": "intercept",
-      "name": "Interception",
-      "kind": "tactic_action",
-      "provenance": "shared",
-      "tactic": {
-        "condition": {
-          "kind": "enemy_count_at_least",
-          "count": 1
-        },
-        "addDice": {
-          "brown": 1
-        }
-      },
-      "action": {
-        "description": "Disrupt one foe. Suppress its next attack.",
-        "cost": {
-          "successes": 2
-        },
         "target": "enemy",
         "tags": [
           "control"
@@ -448,8 +367,102 @@
       }
     },
     {
+      "id": "cover",
+      "name": "Raven's Advance",
+      "kind": "tactic_action",
+      "provenance": "shared",
+      "tactic": {
+        "condition": {
+          "kind": "world_card_present",
+          "worldId": "evidence"
+        },
+        "addDice": {
+          "green": 1
+        }
+      },
+      "action": {
+        "description": "Any 1: move an enemy into the Near range band. This can set up Concentrated Fire.",
+        "cost": {
+          "successes": 1
+        },
+        "aspectGrants": [
+          {
+            "aspectId": "wrath",
+            "amount": 1
+          }
+        ],
+        "target": "enemy",
+        "tags": [
+          "position"
+        ],
+        "effects": [
+          {
+            "op": "move_enemy_band",
+            "to": "near"
+          }
+        ],
+        "lifecycle": "discard_on_use"
+      }
+    },
+    {
+      "id": "intercept",
+      "name": "Witchfire Interdiction",
+      "kind": "tactic_action",
+      "provenance": "shared",
+      "tactic": {
+        "condition": {
+          "kind": "enemy_count_at_least",
+          "count": 1
+        },
+        "addDice": {
+          "brown": 1
+        }
+      },
+      "action": {
+        "description": "Any 2: deal 4 damage to an enemy. Weave 1 + Dread 1: deal 4 MORE.",
+        "cost": {
+          "successes": 2
+        },
+        "aspectGrants": [
+          {
+            "aspectId": "weave",
+            "amount": 1
+          },
+          {
+            "aspectId": "dread",
+            "amount": 1
+          }
+        ],
+        "target": "enemy",
+        "tags": [
+          "attack"
+        ],
+        "effects": [
+          {
+            "op": "damage_enemy",
+            "amount": 4
+          }
+        ],
+        "bonus": {
+          "threshold": {
+            "weave": 1,
+            "dread": 1
+          },
+          "description": "The witchfire doubles",
+          "mode": "append",
+          "effects": [
+            {
+              "op": "damage_enemy",
+              "amount": 4
+            }
+          ]
+        },
+        "lifecycle": "discard_on_use"
+      }
+    },
+    {
       "id": "maneuver",
-      "name": "Maneuver",
+      "name": "Seal the Breach",
       "kind": "tactic_action",
       "provenance": "shared",
       "tactic": {
@@ -463,10 +476,20 @@
         }
       },
       "action": {
-        "description": "Hold the breach. Delay Cracking Seal by 1 turn.",
+        "description": "Any 1: delay the Cracking Seal by two turns.",
         "cost": {
           "successes": 1
         },
+        "aspectGrants": [
+          {
+            "aspectId": "aegis",
+            "amount": 1
+          },
+          {
+            "aspectId": "oath",
+            "amount": 1
+          }
+        ],
         "target": "world",
         "tags": [
           "ritual"
@@ -475,7 +498,7 @@
           {
             "op": "delay_world_card",
             "worldId": "ritual",
-            "amount": 1
+            "amount": 2
           }
         ],
         "lifecycle": "discard_on_use"
@@ -483,7 +506,7 @@
     },
     {
       "id": "reckoning",
-      "name": "Reckoning",
+      "name": "Seize the Evidence",
       "kind": "tactic_action",
       "provenance": "shared",
       "tactic": {
@@ -498,33 +521,30 @@
         }
       },
       "action": {
-        "description": "Deal 3 damage. With 4 Wrath and 1 Weave, deal 2 more.",
+        "description": "Blue 1: secure three clues, with Insight to power investigation-themed Spirit combinations.",
         "cost": {
-          "successes": 2
+          "successes": 0,
+          "colors": {
+            "blue": 1
+          }
         },
-        "target": "enemy",
+        "aspectGrants": [
+          {
+            "aspectId": "insight",
+            "amount": 1
+          }
+        ],
+        "target": "world",
         "tags": [
-          "attack"
+          "investigation"
         ],
         "effects": [
           {
-            "op": "damage_enemy",
+            "op": "collect_clues",
+            "worldId": "evidence",
             "amount": 3
           }
         ],
-        "bonus": {
-          "threshold": {
-            "wrath": 4,
-            "weave": 1
-          },
-          "description": "A precise strike follows the pattern",
-          "effects": [
-            {
-              "op": "damage_enemy",
-              "amount": 2
-            }
-          ]
-        },
         "lifecycle": "discard_on_use"
       }
     }

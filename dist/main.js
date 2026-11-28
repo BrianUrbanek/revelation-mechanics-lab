@@ -24,7 +24,7 @@ function defaultTarget(c) {
 function cmd(c) {
     if (session.command(c)) {
         selectedDice = new Set();
-        if (c.type === 'CHOOSE_APPROACH' || c.type === 'END_TURN' || c.type === 'REFRESH' || c.type === 'PLAY_ACTION') {
+        if (['CHOOSE_APPROACH', 'ALLOCATE_ACTION', 'UNALLOCATE_ACTION', 'COMMIT_TURN', 'EXECUTE_ACTION', 'SKIP_ACTION', 'END_TURN', 'REFRESH'].includes(c.type)) {
             selectedCard = null;
             targetId = null;
         }
@@ -44,18 +44,29 @@ function frame(content) {
     return `<header class="site-header"><div class="site-brand"><div class="brand-mark">R<span>✧</span></div><div><p class="eyebrow">REVELATION / EXPERIMENTAL</p><strong>MECHANICS LAB</strong></div></div>
     <nav><button data-view="lab" class="nav-link ${view === 'lab' ? 'active' : ''}">Workbench</button><button data-view="editor" class="nav-link ${view === 'editor' ? 'active' : ''}">Card authoring</button><button data-view="about" class="nav-link ${view === 'about' ? 'active' : ''}">Notes & scope</button></nav>
     <div class="header-actions"><button class="quiet" data-verify title="Replay all commands against the same seed and definitions">✓ Verify replay</button><button class="quiet" data-export>↓ Export replay</button><button class="quiet" data-import>↑ Import</button><input id="import-input" type="file" accept=".json,application/json" hidden/></div>
-  </header><div class="app-content"><div class="project-strip"><div><span class="status-dot"></span><span>TABLETOP / V0.4.2</span><span class="strip-divider">·</span><span>LOCAL-FIRST DESIGN EXPERIMENT</span></div>
+  </header><div class="app-content"><div class="project-strip"><div><span class="status-dot"></span><span>TABLETOP / V0.5.0</span><span class="strip-divider">·</span><span>LOCAL-FIRST DESIGN EXPERIMENT</span></div>
    <div class="strip-actions"><label class="seed-entry">SEED <input id="seed-input" type="number" min="1" value="${session.seed}"/></label><button class="quiet" data-restart>↻ Restart</button></div></div>
    ${session.notice ? `<div class="notice"><span>✳</span><div>${esc(session.notice)}</div><button data-dismiss aria-label="Dismiss">×</button></div>` : ''}
    ${content}
    <footer>REVELATION MECHANICS LAB · EARLY DESIGN INSTRUMENT · <span>NOT THE GODOT RUNTIME</span></footer></div>`;
 }
 function about() {
-    return `<div class="about-page"><p class="eyebrow">PROJECT INTENT / V0.2</p><h2>Make the interesting decisions inexpensive to discover.</h2>
-   <p>This is a disposable, reproducible rules laboratory for Revelation. The four stakes—enemies, clues, civilians and infrastructure—are values in the world, not compulsory objectives. The present fixture focuses on combat, clues and a timed environmental consequence.</p>
-   <div class="about-grid"><section class="panel"><h3>Turn contract</h3><ol><li>Choose an Approach. It provides dice and guaranteed Aspects, and its reverse-side Operation is locked this turn.</li><li>Evaluate every available Tactic against one frozen snapshot; no cascades.</li><li>Roll the pool using a deterministic seed.</li><li>Spend successes on Actions, manipulate dice and activate native Aspect thresholds.</li><li>End turn to advance known enemies and persistent world cards.</li></ol></section><section class="panel"><h3>Intentional limitations</h3><ul><li>Combat uses an explicit HP/defense simplification rather than Godot's wound model.</li><li>Aspect names, numerical values, native abilities and cards are experimental.</li><li>The shared pool is curated, not a reward/draw engine yet.</li><li>Operations now come from unselected Approach cards and have validated per-turn usage limits.</li><li>Results export as portable, pinned JSON experiments. No backend, account or sync.</li></ul></section></div>
-   <p>Architecture: pure typed command reducer, isolated dice/Aspect/conditions/effects modules, schema validation, deterministic seeded PRNG, action/world triggers, workspace authoring, replay checkpointing, and presentation-only UI.</p>
-   <button class="primary" data-view="lab">Open workbench →</button></div>`;
+    return `<div class="about-page"><p class="eyebrow">PROJECT INTENT / V0.5</p><h2>Plan the whole turn. Then make it happen.</h2>
+ <p>Revelation's Mechanics Lab is an experimental rules playground, not a second Godot runtime. This release tests a Spirit Island-inspired separation between purchasing Actions and resolving their effects.</p>
+ <div class="about-grid"><section class="panel"><h3>Turn contract</h3><ol>
+ <li>Choose an Approach to generate dice and guaranteed Aspects; other Approaches expose Operations.</li>
+ <li>Evaluate Tactics against a pre-roll snapshot, roll dice, and use Operations.</li>
+ <li>Buy any number of affordable Actions. Each contributes its printed Aspects as soon as paid.</li>
+ <li>Commit the complete turn. All bought Aspects are now available to all Actions and innate powers.</li>
+ <li>Execute Actions and spirit powers in any order, choosing targets at execution time. Skipping/fizzling an Action does not remove its Aspects.</li>
+ <li>End the turn when every Action is resolved or skipped.</li></ol></section>
+ <section class="panel"><h3>Design boundaries</h3><ul>
+ <li>Dice colors are non-fungible pseudo-attributes and resources; rolls NEVER automatically grant Aspects.</li>
+ <li>Only Approaches and paid Actions supply Aspects; they are threshold conditions, not spent currency.</li>
+ <li>R2 means TWO Red successes; a Red 10 counts as two. Colored requirements are separate from generic success costs.</li>
+ <li>Range bands are abstract encounter tags; all-enemy range attacks can be extraordinary.</li>
+ <li>Enemy HP and encounter content remain provisional; deterministic replay and authoring are preserved.</li></ul></section></div>
+ <button class="primary" data-view="lab">Open tabletop →</button></div>`;
 }
 function render() {
     root.innerHTML = frame(view === 'lab' ? renderLab(session.state, session.workspace, { selectedCard, selectedDice, target: targetId }) : view === 'editor' ? renderEditor(session.workspace, editingCard) : about());
@@ -93,6 +104,13 @@ function saveCard() {
         if (edited.action) {
             edited.action.description = inputValue('edit-desc');
             edited.action.cost.successes = numberValue('edit-cost');
+            edited.action.cost.colors = parsePairs(inputValue('edit-color-cost'), 'dice');
+            edited.action.aspectGrants = parsePairs(inputValue('edit-action-aspects'), 'aspects');
+            const bonusText = inputValue('edit-bonus');
+            if (bonusText)
+                edited.action.bonus = JSON.parse(bonusText);
+            else
+                delete edited.action.bonus;
             edited.action.target = inputValue('edit-target');
             edited.action.lifecycle = inputValue('edit-lifecycle');
             edited.action.tags = inputValue('edit-tags').split(',').map(x => x.trim()).filter(Boolean);
@@ -264,7 +282,7 @@ function importFile(file) {
 }
 let suppressNextDieClick = false;
 root.addEventListener('click', (event) => {
-    const el = event.target.closest('button[data-choose],button[data-card],button[data-die],button[data-unstage-die],button[data-target],button[data-operation],button[data-innate],button[data-edit],button[data-view],button[data-dismiss],button[data-restart],button[data-verify],button[data-export],button[data-import],button[data-resolve-tactics],button[data-roll],button[data-end-turn],button[data-refresh],button[data-reroll],button[data-auto-pay],button[data-execute],button[data-clear-card],button[data-clear-dice],button[data-clone],button[data-equip],button[data-apply-recipe],button[data-apply-workspace],button[data-download-workspace]');
+    const el = event.target.closest('button[data-choose],button[data-card],button[data-die],button[data-unstage-die],button[data-target],button[data-operation],button[data-innate],button[data-edit],button[data-view],button[data-dismiss],button[data-restart],button[data-verify],button[data-export],button[data-import],button[data-resolve-tactics],button[data-roll],button[data-end-turn],button[data-commit-turn],button[data-unallocate],button[data-allocate],button[data-skip],button[data-refresh],button[data-reroll],button[data-auto-pay],button[data-execute],button[data-clear-card],button[data-clear-dice],button[data-clone],button[data-equip],button[data-apply-recipe],button[data-apply-workspace],button[data-download-workspace]');
     if (!el || el.hasAttribute('disabled'))
         return;
     const attr = (key) => el.getAttribute(`data-${key}`);
@@ -303,6 +321,14 @@ root.addEventListener('click', (event) => {
         cmd({ type: 'END_TURN' });
         return;
     }
+    if (el.hasAttribute('data-commit-turn')) {
+        cmd({ type: 'COMMIT_TURN' });
+        return;
+    }
+    if (el.hasAttribute('data-unallocate')) {
+        cmd({ type: 'UNALLOCATE_ACTION', cardId: attr('unallocate') });
+        return;
+    }
     if (el.hasAttribute('data-refresh')) {
         cmd({ type: 'REFRESH' });
         return;
@@ -310,12 +336,17 @@ root.addEventListener('click', (event) => {
     if (el.hasAttribute('data-card')) {
         const id = attr('card');
         const c = getCard(id);
-        if (!c?.action || session.state.phase !== 'actions')
+        if (!c?.action || !['actions', 'executing'].includes(session.state.phase))
+            return;
+        const item = session.state.committedActions.find(x => x.cardId === id);
+        if (session.state.phase === 'actions' && item)
+            return;
+        if (session.state.phase === 'executing' && item?.status !== 'pending')
             return;
         if (selectedCard !== id)
             selectedDice.clear();
         selectedCard = id;
-        targetId = defaultTarget(c);
+        targetId = session.state.phase === 'executing' ? defaultTarget(c) : null;
         render();
         return;
     }
@@ -337,7 +368,8 @@ root.addEventListener('click', (event) => {
         return;
     }
     if (el.hasAttribute('data-target')) {
-        targetId = attr('target');
+        if (session.state.phase === 'executing')
+            targetId = attr('target');
         render();
         return;
     }
@@ -365,16 +397,26 @@ root.addEventListener('click', (event) => {
         render();
         return;
     }
+    if (el.hasAttribute('data-allocate')) {
+        if (selectedCard)
+            cmd({ type: 'ALLOCATE_ACTION', cardId: selectedCard, paymentIds: Array.from(selectedDice) });
+        return;
+    }
     if (el.hasAttribute('data-execute')) {
         if (selectedCard)
-            cmd({ type: 'PLAY_ACTION', cardId: selectedCard, targetId, paymentIds: Array.from(selectedDice) });
+            cmd({ type: 'EXECUTE_ACTION', cardId: selectedCard, targetId });
+        return;
+    }
+    if (el.hasAttribute('data-skip')) {
+        if (selectedCard)
+            cmd({ type: 'SKIP_ACTION', cardId: selectedCard });
         return;
     }
     if (el.hasAttribute('data-innate')) {
         const tierId = attr('innate');
         const tier = session.workspace.identity.innateTiers.find(t => t.id === tierId);
-        const damages = tier?.effects.some(e => e.op === 'damage_enemy');
-        cmd({ type: 'ACTIVATE_INNATE', tierId, targetId: damages ? session.state.actors.find(a => a.hpCurrent > 0)?.id ?? null : null });
+        const requiresEnemy = tier?.effects.some(e => e.op === 'damage_enemy' || e.op === 'damage_range_band' || e.op === 'move_enemy_band' || (e.op === 'apply_status' && e.target === 'enemy'));
+        cmd({ type: 'ACTIVATE_INNATE', tierId, targetId: requiresEnemy ? targetId : null });
         return;
     }
     if (el.hasAttribute('data-restart')) {
@@ -432,14 +474,12 @@ root.addEventListener('click', (event) => {
         return;
     }
 });
-root.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && selectedCard) {
-        selectedCard = null;
-        selectedDice.clear();
-        targetId = null;
-        render();
-    }
-});
+root.addEventListener('keydown', (event) => { if (event.key === 'Escape' && selectedCard) {
+    selectedCard = null;
+    selectedDice.clear();
+    targetId = null;
+    render();
+} });
 let drag = null;
 root.addEventListener('pointerdown', (event) => {
     const e = event;
@@ -509,7 +549,7 @@ if (typeof window !== 'undefined') {
             if (selectedCard !== action)
                 selectedDice.clear();
             selectedCard = action;
-            targetId = targetId && card.action.target !== 'self' ? targetId : defaultTarget(card);
+            targetId = null;
             selectedDice.add(current.dieId);
             render();
         }
