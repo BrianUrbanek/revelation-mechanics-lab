@@ -1,54 +1,75 @@
 const grants = (...a) => a.map(([aspectId, amount]) => ({ aspectId, amount }));
-const attack = (name, damage, cost) => ({ description: name, cost: { successes: cost }, target: 'enemy', tags: ['attack'], effects: [{ op: 'damage_enemy', amount: damage }], lifecycle: 'discard_on_use' });
-const approach = (id, name, dice, aspects, operation) => ({ id, name, kind: 'approach_operation', provenance: 'bespoke', approach: { dice, aspectGrants: aspects }, operation });
-const tactic = (id, name, condition, addDice, action) => ({ id, name, kind: 'tactic_action', provenance: 'shared', tactic: { condition, addDice }, action });
+const approach = (id, name, dice, aspects, operation) => ({
+    id, name, kind: 'approach_operation', provenance: 'bespoke', approach: { dice, aspectGrants: aspects }, operation
+});
+const tactic = (id, name, condition, addDice, action) => ({
+    id, name, kind: 'tactic_action', provenance: 'shared', tactic: { condition, addDice }, action
+});
 export const starter = {
-    format: 'revelation-mechanics-lab', schemaVersion: 2, ruleset: 'tabletop-v0.2',
+    format: 'revelation-mechanics-lab', schemaVersion: 3, ruleset: 'tabletop-v0.5',
     aspects: [
-        { id: 'wrath', name: 'Wrath', note: 'Force, immediacy, conflict' },
-        { id: 'insight', name: 'Insight', note: 'Observation, pattern recognition, evidence' },
-        { id: 'aegis', name: 'Aegis', note: 'Protection, endurance, resistance' },
-        { id: 'weave', name: 'Weave', note: 'Conversion and complex relationships' },
-        { id: 'oath', name: 'Oath', note: 'Persistence and maintained commitments' },
-        { id: 'spark', name: 'Spark', note: 'Surges, opportunity and momentum' },
-        { id: 'dread', name: 'Dread', note: 'Fear and unsettling power' },
-        { id: 'echo', name: 'Echo', note: 'Timing, memory, recurrence' }
+        { id: 'wrath', name: 'Wrath', note: 'Escalation, decisive violence, breaking through resistance. NOT a red die.' },
+        { id: 'insight', name: 'Insight', note: 'Revelation, interpretation, opportunity in knowledge.' },
+        { id: 'aegis', name: 'Aegis', note: 'Preservation, protection, holding the line.' },
+        { id: 'weave', name: 'Weave', note: 'Transformation, manipulation of relationships and circumstances.' },
+        { id: 'oath', name: 'Oath', note: 'Commitment, persistence, the price of promises.' },
+        { id: 'spark', name: 'Spark', note: 'Ignition, sudden opportunity, beginnings.' },
+        { id: 'dread', name: 'Dread', note: 'Fear, foreboding, unsettling authority and suppression.' },
+        { id: 'echo', name: 'Echo', note: 'Timing, memory, recurrence and prophecy.' }
     ],
-    identity: { id: 'mara-lab', name: 'Mara · Experimental Identity', description: 'Illustrative build only. Aspect names, grants and abilities are provisional.',
-        nativeGrants: grants(['wrath', 1]),
-        diceListeners: {
-            red: [{ aspectId: 'wrath', amount: 1, when: 'any' }, { aspectId: 'spark', amount: 1, when: 'success' }],
-            blue: [{ aspectId: 'insight', amount: 1, when: 'any' }, { aspectId: 'echo', amount: 1, when: 'even' }],
-            green: [{ aspectId: 'aegis', amount: 1, when: 'any' }, { aspectId: 'oath', amount: 1, when: 'success' }],
-            brown: [{ aspectId: 'oath', amount: 1, when: 'any' }, { aspectId: 'dread', amount: 1, when: 'ten' }],
-            yellow: [{ aspectId: 'weave', amount: 1, when: 'any' }, { aspectId: 'spark', amount: 1, when: 'ten' }]
-        },
+    identity: { id: 'mara-lab', name: 'Mara · Morrigan (experimental)', description: 'Spirit powers respond ONLY to the selected Approach plus paid Actions; no die-generated Aspects.',
         innateTiers: [
-            { id: 'raven-warning', name: 'Raven’s Warning', threshold: { wrath: 3 }, description: 'Once per turn: gain 1 defense.', effects: [{ op: 'grant_defense', amount: 1 }] },
-            { id: 'raven-judgment', name: 'Raven’s Judgment', threshold: { wrath: 4, weave: 1 }, description: 'Once per turn: deal 2 damage to an enemy.', effects: [{ op: 'damage_enemy', amount: 2 }] }
+            { id: 'raven-warning', name: "Raven's Warning", threshold: { wrath: 1 }, description: 'Free: gain 2 defense.', effects: [{ op: 'grant_defense', amount: 2 }] },
+            { id: 'raven-judgment', name: "Morrigan's Claim", threshold: { wrath: 2, dread: 1 }, description: 'Free: deal 3 damage to every enemy in a selected enemy’s range band.', effects: [{ op: 'damage_range_band', amount: 3 }] },
+            { id: 'raven-prophecy', name: "Raven's Prophecy", threshold: { insight: 1, echo: 1 }, description: 'Free: secure 2 available clues.', effects: [{ op: 'collect_clues', worldId: 'evidence', amount: 2 }] }
         ]
     },
-    encounter: { id: 'warehouse', name: 'The Silent Warehouse', description: 'A cult cell is destroying evidence while a ritual destabilizes. Recover clues or eliminate the threats.', playerHp: 16,
+    encounter: { id: 'warehouse', name: 'The Silent Warehouse', description: 'The cultist is near; the Ash Hound is farther away. Move them into the same band before sweeping both.',
+        playerHp: 16,
         enemies: [
-            { id: 'cultist', name: 'Cultist', hp: 5, intentDamage: 2, tags: ['human', 'ritualist'] },
-            { id: 'hound', name: 'Ash Hound', hp: 4, intentDamage: 1, tags: ['beast'] }
+            { id: 'cultist', name: 'Cultist', hp: 7, intentDamage: 2, tags: ['human', 'ritualist'], rangeBand: 'near' },
+            { id: 'hound', name: 'Ash Hound', hp: 7, intentDamage: 2, tags: ['beast'], rangeBand: 'middle' }
         ],
         worldCards: [
-            { id: 'evidence', name: 'Fragile Testimony', owner: 'environment', description: 'Starts with 3 clues. Each aggressive player action destroys 1 clue. Investigation can collect what remains.', counters: { clues: 3 }, timer: null, onAttack: { counter: 'clues', delta: -1 } },
-            { id: 'ritual', name: 'Cracking Seal', owner: 'scenario', description: 'A dangerous fracture pulses after 3 turns. Delay its resolution to buy time.', counters: { stability: 2 }, timer: 3, onExpire: [{ op: 'damage_player', amount: 4 }] }
+            { id: 'evidence', name: 'Fragile Testimony', owner: 'environment', description: 'Starts with 4 clues. Every aggressive Action that actually executes destroys one.', counters: { clues: 4 }, timer: null, onAttack: { counter: 'clues', delta: -1 } },
+            { id: 'ritual', name: 'Cracking Seal', owner: 'scenario', description: 'The seal fractures on turn 3. Delay it, or suffer a surge.', counters: { stability: 2 }, timer: 3, onExpire: [{ op: 'damage_player', amount: 4 }] }
         ]
     },
     cards: [
-        approach('aggressive', 'Aggressive', { red: 3, basic: 2 }, grants(['wrath', 1]), { kind: 'reroll', description: 'Blood Rush · Reroll a failed Red die.', usesPerTurn: 1, accepts: { colors: ['red'], outcomes: 'failure' } }),
-        approach('cautious', 'Cautious', { blue: 2, yellow: 1, basic: 2 }, grants(['insight', 1]), { kind: 'reroll', description: 'Reassess · Reroll any one die.', usesPerTurn: 1 }),
-        approach('guarded', 'Guarded', { green: 3, basic: 1 }, grants(['aegis', 1]), { kind: 'recolor_reroll', description: 'Steady Breath · Turn a Basic die into a Green die and reroll.', usesPerTurn: 1, accepts: { colors: ['basic'] }, toColor: 'green' }),
-        approach('methodical', 'Methodical', { brown: 1, red: 1, blue: 1, basic: 2 }, grants(['weave', 1]), { kind: 'recolor_reroll', description: 'Transmute · Turn any die into Yellow and reroll.', usesPerTurn: 1, toColor: 'yellow' }),
-        tactic('momentum', 'Momentum', { kind: 'enemy_count_at_least', count: 2 }, { red: 1 }, attack('Close Strike · Deal 1 damage.', 1, 1)),
-        tactic('pattern', 'Pattern Recognition', { kind: 'approach_grants_aspect', aspectId: 'insight', amount: 1 }, { blue: 1 }, { description: 'Gather testimony. Collect up to 2 clues.', cost: { successes: 2 }, target: 'world', tags: ['investigation'], effects: [{ op: 'collect_clues', amount: 2, worldId: 'evidence' }], lifecycle: 'discard_on_use' }),
-        tactic('cover', 'Cover Story', { kind: 'world_card_present', worldId: 'evidence' }, { green: 1 }, { description: 'Take cover. Gain 4 defense.', cost: { successes: 2 }, target: 'self', tags: ['defense'], effects: [{ op: 'grant_defense', amount: 4 }], lifecycle: 'discard_on_use' }),
-        tactic('intercept', 'Interception', { kind: 'enemy_count_at_least', count: 1 }, { brown: 1 }, { description: 'Disrupt one foe. Suppress its next attack.', cost: { successes: 2 }, target: 'enemy', tags: ['control'], effects: [{ op: 'apply_status', status: 'suppressed', target: 'enemy' }], lifecycle: 'discard_on_use' }),
-        tactic('maneuver', 'Maneuver', { kind: 'approach_grants_aspect', aspectId: 'aegis', amount: 1 }, { basic: 1 }, { description: 'Hold the breach. Delay Cracking Seal by 1 turn.', cost: { successes: 1 }, target: 'world', tags: ['ritual'], effects: [{ op: 'delay_world_card', worldId: 'ritual', amount: 1 }], lifecycle: 'discard_on_use' }),
-        tactic('reckoning', 'Reckoning', { kind: 'world_counter_at_least', worldId: 'evidence', counter: 'clues', amount: 2 }, { yellow: 1 }, { description: 'Deal 3 damage. With 4 Wrath and 1 Weave, deal 2 more.', cost: { successes: 2 }, target: 'enemy', tags: ['attack'], effects: [{ op: 'damage_enemy', amount: 3 }], bonus: { threshold: { wrath: 4, weave: 1 }, description: 'A precise strike follows the pattern', effects: [{ op: 'damage_enemy', amount: 2 }] }, lifecycle: 'discard_on_use' })
+        approach('aggressive', 'Aggressive', { red: 5, basic: 2 }, grants(['wrath', 1]), { kind: 'reroll', description: 'Blood Rush · Reroll a failed Red die.', usesPerTurn: 1, accepts: { colors: ['red'], outcomes: 'failure' } }),
+        approach('cautious', 'Cautious', { blue: 3, yellow: 2, basic: 3 }, grants(['insight', 1]), { kind: 'reroll', description: 'Reassess · Reroll any one die.', usesPerTurn: 1 }),
+        approach('guarded', 'Guarded', { green: 3, brown: 2, basic: 2 }, grants(['aegis', 1]), { kind: 'recolor_reroll', description: 'Steady Breath · Turn a Basic die Green and reroll.', usesPerTurn: 1, accepts: { colors: ['basic'] }, toColor: 'green' }),
+        approach('methodical', 'Methodical', { brown: 2, red: 2, blue: 2, basic: 1 }, grants(['weave', 1]), { kind: 'recolor_reroll', description: 'Transmute · Turn any die Yellow and reroll.', usesPerTurn: 1, toColor: 'yellow' }),
+        tactic('momentum', 'Concentrated Fire', { kind: 'enemy_count_at_least', count: 2 }, { red: 1 }, {
+            description: 'R2: deal 5 damage to a target. With Wrath 2 + Dread 1: deal 5 to ALL enemies in its range band.',
+            cost: { successes: 0, colors: { red: 2 } }, aspectGrants: grants(['wrath', 1]), target: 'enemy', tags: ['attack'],
+            effects: [{ op: 'damage_enemy', amount: 5 }], bonus: { threshold: { wrath: 2, dread: 1 }, description: 'Morrigan claims the whole range band', mode: 'replace', effects: [{ op: 'damage_range_band', amount: 5 }] }, lifecycle: 'discard_on_use'
+        }),
+        tactic('pattern', 'Grim Forecast', { kind: 'approach_grants_aspect', aspectId: 'insight', amount: 1 }, { blue: 1 }, {
+            description: 'Any 1: suppress a target. Commit for Dread 1 and Echo 1, even if you skip its effect.',
+            cost: { successes: 1 }, aspectGrants: grants(['dread', 1], ['echo', 1]), target: 'enemy', tags: ['control'],
+            effects: [{ op: 'apply_status', status: 'suppressed', target: 'enemy' }], lifecycle: 'discard_on_use'
+        }),
+        tactic('cover', "Raven's Advance", { kind: 'world_card_present', worldId: 'evidence' }, { green: 1 }, {
+            description: 'Any 1: move an enemy into the Near range band. This can set up Concentrated Fire.',
+            cost: { successes: 1 }, aspectGrants: grants(['wrath', 1]), target: 'enemy', tags: ['position'],
+            effects: [{ op: 'move_enemy_band', to: 'near' }], lifecycle: 'discard_on_use'
+        }),
+        tactic('intercept', 'Witchfire Interdiction', { kind: 'enemy_count_at_least', count: 1 }, { brown: 1 }, {
+            description: 'Any 2: deal 4 damage to an enemy. Weave 1 + Dread 1: deal 4 MORE.',
+            cost: { successes: 2 }, aspectGrants: grants(['weave', 1], ['dread', 1]), target: 'enemy', tags: ['attack'],
+            effects: [{ op: 'damage_enemy', amount: 4 }], bonus: { threshold: { weave: 1, dread: 1 }, description: 'The witchfire doubles', mode: 'append', effects: [{ op: 'damage_enemy', amount: 4 }] }, lifecycle: 'discard_on_use'
+        }),
+        tactic('maneuver', 'Seal the Breach', { kind: 'approach_grants_aspect', aspectId: 'aegis', amount: 1 }, { basic: 1 }, {
+            description: 'Any 1: delay the Cracking Seal by two turns.',
+            cost: { successes: 1 }, aspectGrants: grants(['aegis', 1], ['oath', 1]), target: 'world', tags: ['ritual'],
+            effects: [{ op: 'delay_world_card', worldId: 'ritual', amount: 2 }], lifecycle: 'discard_on_use'
+        }),
+        tactic('reckoning', 'Seize the Evidence', { kind: 'world_counter_at_least', worldId: 'evidence', counter: 'clues', amount: 2 }, { yellow: 1 }, {
+            description: 'Blue 1: secure three clues, with Insight to power investigation-themed Spirit combinations.',
+            cost: { successes: 0, colors: { blue: 1 } }, aspectGrants: grants(['insight', 1]), target: 'world', tags: ['investigation'],
+            effects: [{ op: 'collect_clues', worldId: 'evidence', amount: 3 }], lifecycle: 'discard_on_use'
+        })
     ],
     loadout: ['aggressive', 'cautious', 'guarded', 'methodical', 'momentum', 'pattern', 'cover', 'intercept']
 };
