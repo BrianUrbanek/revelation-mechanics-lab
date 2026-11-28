@@ -8,7 +8,11 @@ export type DieZone='Pool'|'On Card'|'Spent'|'Stored'|'Removed';
 export type Threshold=Record<string,number>;
 export type DicePool=Partial<Record<DieColor,number>>;
 export type AspectGrant={aspectId:string;amount:number};
-export type ActionCost={successes:number;colors?:Partial<Record<DieColor,number>>;color?:DieColor};
+/** Every payment slot consumes real dice. Flexible: one successful die OR two failed dice.
+ * Linked dice always travel as an indivisible group. */
+export type PaymentSlot={color:DieColor|'any';accepts:'success'|'flexible'|'any'};
+export type ActionCost={slots:PaymentSlot[]};
+export type DoublingRule={when:'failure'|'success'|'exact'|'any';value?:number;colors?:DieColor[]};
 export type Condition=
  |{kind:'always'}
  |{kind:'enemy_count_at_least';count:number}
@@ -34,14 +38,14 @@ export type Action={
  lifecycle:'discard_on_use'|'retained_reusable'|'retained_once_per_turn';
 };
 export type Operation={
- kind:'reroll'|'recolor_reroll';description:string;usesPerTurn:number;
+ kind:'reroll'|'recolor_reroll'|'bank';description:string;usesPerTurn:number;
  accepts?:{colors?:DieColor[];outcomes?:'any'|'failure'|'success'};toColor?:DieColor;
 };
 export type CardDefinition={
  id:string;name:string;provenance:'bespoke'|'shared';
  kind:'approach_operation'|'approach_action'|'tactic_action';
  approach?:{dice:DicePool;aspectGrants:AspectGrant[]};
- tactic?:{condition:Condition;addDice:DicePool};
+ tactic?:{condition:Condition;addDice:DicePool;doubling?:DoublingRule};
  operation?:Operation;action?:Action;
 };
 export type InnateTier={id:string;name:string;threshold:Threshold;description:string;effects:Effect[]};
@@ -54,15 +58,18 @@ export type WorldCardDefinition={
 };
 export type EncounterDefinition={id:string;name:string;description:string;playerHp:number;enemies:ActorDefinition[];worldCards:WorldCardDefinition[]};
 export type Workspace={
- format:'revelation-mechanics-lab';schemaVersion:3;ruleset:'tabletop-v0.5';
+ format:'revelation-mechanics-lab';schemaVersion:4;ruleset:'tabletop-v0.6';
  cards:CardDefinition[];aspects:{id:string;name:string;note:string}[];
  identity:IdentityDefinition;encounter:EncounterDefinition;loadout:string[];
 };
 export type CardInstance={id:string;defId:string;zone:CardZone;usedThisTurn:boolean};
 export type ActorInstance=ActorDefinition&{hpCurrent:number};
 export type WorldCardInstance=WorldCardDefinition&{countersCurrent:Record<string,number>;timerCurrent:number|null;expired:boolean};
-export type Die={id:string;color:DieColor;value:number|null;zone:DieZone;source:string;originTurn:number;lineage:string[]};
-export type TacticResult={cardId:string;passed:boolean;explanation:string;addDice:DicePool};
+/** Each linked body is a REAL die and carries the full value of its original roll.
+ * linkGroup identifies the atomically movable group; linkIndex=0 shows the number.
+ * Linked copies have the same color, value, and zone. */
+export type Die={id:string;color:DieColor;value:number|null;zone:DieZone;source:string;originTurn:number;lineage:string[];linkGroup:string;linkIndex:number};
+export type TacticResult={cardId:string;passed:boolean;explanation:string;addDice:DicePool;doubling?:DoublingRule};
 export type Event={seq:number;turn:number;type:string;message:string;source?:string;details?:Record<string,unknown>};
 export type AspectContribution={aspectId:string;amount:number;source:string;category:'approach'|'action'};
 export type CommittedAction={cardId:string;paymentIds:string[];status:'pending'|'resolved'|'skipped'};
@@ -89,6 +96,6 @@ export type Command=
  |{type:'REFRESH'};
 export type Transition={ok:true;state:GameState}|{ok:false;error:string};
 export type ReplayBundle={
- format:'revelation-mechanics-lab-replay';schemaVersion:3;engineVersion:'tabletop-v0.5';
+ format:'revelation-mechanics-lab-replay';schemaVersion:4;engineVersion:'tabletop-v0.6';
  seed:number;workspace:Workspace;contentFingerprint:string;startingStateHash:string;commands:Command[];checkpoints:string[];
 };
