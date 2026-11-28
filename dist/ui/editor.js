@@ -14,8 +14,8 @@ export function renderEditor(w, cardId) {
     const world = cond?.kind === 'world_card_present' || cond?.kind === 'world_counter_at_least' ? cond.worldId : 'evidence';
     const counter = cond?.kind === 'world_counter_at_least' ? cond.counter : 'clues';
     const op = c.operation;
-    return `<div class="editor-wrap"><div class="editor-lede"><p class="eyebrow">DESIGN WORKSPACE / V0.5</p>
-    <h2>Author freely. Test immediately.</h2><p>Two default card families: <b>Approach / Operation</b> and <b>Tactic / Action</b>. Update either face independently, validate, and restart the experiment. The full workspace JSON remains available for structural experiments.</p></div>
+    return `<div class="editor-wrap"><div class="editor-lede"><p class="eyebrow">DESIGN WORKSPACE / V0.6</p>
+    <h2>Author freely. Test immediately.</h2><p>Two default card families: <b>Approach / Operation</b> and <b>Tactic / Action</b>. Update either face independently, validate, and restart the experiment. The full workspace JSON remains available for structural experiments, including linked dice and payment slots.</p></div>
     <div class="editor-grid"><section class="panel"><div class="panel-head"><div><p class="eyebrow">CARD CATALOG</p><h3>Choose a source</h3></div><span class="counter-pill">${w.loadout.length} / 8 equipped</span></div>
     <div class="catalog-list">${w.cards.map(x => `<button data-edit="${esc(x.id)}" class="catalog-item ${x.id === c.id ? 'active' : ''}"><span class="type-symbol">${x.kind.startsWith('approach_') ? '✦' : '✧'}</span><span><b>${esc(x.name)}</b><small>${esc(x.kind === 'approach_operation' ? 'Approach / Operation' : x.kind === 'approach_action' ? 'Approach / Action (exception)' : 'Tactic / Action')} · ${esc(x.provenance)}</small></span>${w.loadout.includes(x.id) ? '<i>●</i>' : ''}</button>`).join('')}</div>
     <div class="editor-buttons"><button class="secondary" data-clone>Duplicate selected</button><button class="secondary" data-equip>${equipped ? 'Unequip' : 'Equip to hand'}</button></div>
@@ -31,20 +31,22 @@ export function renderEditor(w, cardId) {
       <div class="field-pair"><label class="field-label">WORLD CARD<select id="edit-condition-world">${w.encounter.worldCards.map(a => option(a.id, world, a.name)).join('')}</select></label>
       <label class="field-label">COUNTER<input id="edit-condition-counter" value="${esc(counter)}"/></label></div>
       <label class="field-label">ADD DICE <small>color:count, comma-separated</small><input id="edit-dice" value="${esc(pairs(c.tactic?.addDice))}" placeholder="red:1"/></label>
+      <div class="field-pair"><label class="field-label">DOUBLE ROLLED DICE <small>Optional triggered Tactic modifier</small><select id="edit-doubling-when">${['none', 'failure', 'success', 'exact', 'any'].map(x => option(x, c.tactic?.doubling?.when ?? 'none')).join('')}</select></label>
+      <label class="field-label">EXACT ROLL (IF EXACT)<input id="edit-doubling-value" type="number" min="1" max="10" value="${c.tactic?.doubling?.value ?? 9}"/></label></div>
+      <label class="field-label">DOUBLING COLOR FILTER <small>Empty = all colors</small><input id="edit-doubling-colors" value="${esc(c.tactic?.doubling?.colors?.join(', ') ?? '')}" placeholder="red, blue"/></label>
       <p class="micro">Current predicate: ${esc(condStr(c.tactic.condition))}</p>`}
     <div class="divider-line"></div><div class="subheading">${op ? 'Operation face' : 'Action face'} <span class="micro">TURN ALLOCATION / EXECUTION</span></div>
     ${op ? `<label class="field-label">OPERATION DESCRIPTION<textarea id="edit-operation-desc" rows="2">${esc(op.description)}</textarea></label>
-      <div class="field-pair"><label class="field-label">PRIMITIVE<select id="edit-operation-kind">${option('reroll', op.kind, 'Reroll in place')}${option('recolor_reroll', op.kind, 'Change color and reroll')}</select></label>
+      <div class="field-pair"><label class="field-label">PRIMITIVE<select id="edit-operation-kind">${option('reroll', op.kind, 'Reroll in place')}${option('recolor_reroll', op.kind, 'Change color and reroll')}${option('bank', op.kind, 'Bank linked group for next turn')}</select></label>
       <label class="field-label">USES PER TURN<input id="edit-operation-uses" type="number" min="1" max="10" value="${op.usesPerTurn}"/></label></div>
       <div class="field-pair"><label class="field-label">ACCEPTED COLORS <small>Empty means any color</small><input id="edit-operation-colors" value="${esc(op.accepts?.colors?.join(', ') ?? '')}" placeholder="red, basic"/></label>
       <label class="field-label">ACCEPTED ROLLS<select id="edit-operation-outcomes">${['any', 'failure', 'success'].map(x => option(x, op.accepts?.outcomes ?? 'any')).join('')}</select></label></div>
       <label class="field-label">OUTPUT COLOR <small>Used only by Change color + reroll</small><select id="edit-operation-to-color">${['basic', 'red', 'blue', 'green', 'brown', 'yellow'].map(x => option(x, op.toColor ?? 'yellow')).join('')}</select></label>
-      <p class="micro">Operations transform die identity and rolled successes. Dice never grant Aspects; only the selected Approach and Actions you pay for do.</p>` :
+      <p class="micro">Rerolls/recolors apply to whole linked groups. Bank stores an entire linked group for next turn. Dice never grant Aspects.</p>` :
         `<label class="field-label">ACTION DESCRIPTION<textarea id="edit-desc" rows="2">${esc(c.action?.description)}</textarea></label>
-      <div class="field-pair"><label class="field-label">COST (SUCCESSES)<input id="edit-cost" type="number" min="0" max="30" value="${c.action?.cost.successes ?? 0}"/></label>
-      <label class="field-label">TARGET<select id="edit-target">${['enemy', 'world', 'self'].map(x => option(x, c.action?.target ?? 'enemy')).join('')}</select></label></div>
-      <div class="field-pair">
-      <label class="field-label">COLORED SUCCESS REQUIREMENTS <small>red:2, blue:1; additive to generic cost</small><input id="edit-color-cost" value="${esc(pairs(c.action?.cost.colors))}" placeholder="red:2"/></label>
+      <label class="field-label">PAYMENT SLOTS <small>comma-separated: red:success, red:success, any:flexible, any:any</small>
+        <input id="edit-payment-slots" value="${esc((c.action?.cost.slots ?? []).map(s => s.color + ':' + s.accepts).join(', '))}" placeholder="red:success, red:success"/></label>
+      <div class="field-pair"><label class="field-label">TARGET<select id="edit-target">${['enemy', 'world', 'self'].map(x => option(x, c.action?.target ?? 'enemy')).join('')}</select></label>
       <label class="field-label">ASPECTS PROVIDED WHEN PAID <small>wrath:1, dread:1</small><input id="edit-action-aspects" value="${esc((c.action?.aspectGrants ?? []).map(x => x.aspectId + ':' + x.amount).join(', '))}" placeholder="wrath:1"/></label></div>
       <label class="field-label">ADVANCED: ASPECT BONUS (JSON) <small>Includes threshold, mode: replace/append, and effects. Empty = none.</small><textarea id="edit-bonus" class="code-editor" spellcheck="false" rows="5">${esc(c.action?.bonus ? JSON.stringify(c.action.bonus, null, 2) : '')}</textarea></label>
       <div class="field-pair"><label class="field-label">LIFECYCLE<select id="edit-lifecycle">${['discard_on_use', 'retained_reusable', 'retained_once_per_turn'].map(x => option(x, c.action?.lifecycle ?? 'discard_on_use')).join('')}</select></label>

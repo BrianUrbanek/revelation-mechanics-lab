@@ -1,7 +1,7 @@
 {
   "format": "revelation-mechanics-lab",
-  "schemaVersion": 3,
-  "ruleset": "tabletop-v0.5",
+  "schemaVersion": 4,
+  "ruleset": "tabletop-v0.6",
   "aspects": [
     {
       "id": "wrath",
@@ -99,7 +99,7 @@
   "encounter": {
     "id": "warehouse",
     "name": "The Silent Warehouse",
-    "description": "The cultist is near; the Ash Hound is farther away. Move them into the same band before sweeping both.",
+    "description": "Doubled 10s and 9s, chained failures and flexible payments. Move the Hound near the Cultist to sweep both.",
     "playerHp": 16,
     "enemies": [
       {
@@ -230,15 +230,9 @@
         ]
       },
       "operation": {
-        "kind": "recolor_reroll",
-        "description": "Steady Breath · Turn a Basic die Green and reroll.",
-        "usesPerTurn": 1,
-        "accepts": {
-          "colors": [
-            "basic"
-          ]
-        },
-        "toColor": "green"
+        "kind": "bank",
+        "description": "Hold Fast · Bank any die or linked group intact for next turn.",
+        "usesPerTurn": 1
       }
     },
     {
@@ -279,15 +273,25 @@
         },
         "addDice": {
           "red": 1
+        },
+        "doubling": {
+          "when": "exact",
+          "value": 9
         }
       },
       "action": {
-        "description": "R2: deal 5 damage to a target. With Wrath 2 + Dread 1: deal 5 to ALL enemies in its range band.",
+        "description": "R2: deal 5 damage to a target; Wrath 2 + Dread 1 sweeps the range band. Tactic doubles rolled 9s.",
         "cost": {
-          "successes": 0,
-          "colors": {
-            "red": 2
-          }
+          "slots": [
+            {
+              "color": "red",
+              "accepts": "success"
+            },
+            {
+              "color": "red",
+              "accepts": "success"
+            }
+          ]
         },
         "aspectGrants": [
           {
@@ -340,7 +344,12 @@
       "action": {
         "description": "Any 1: suppress a target. Commit for Dread 1 and Echo 1, even if you skip its effect.",
         "cost": {
-          "successes": 1
+          "slots": [
+            {
+              "color": "any",
+              "accepts": "success"
+            }
+          ]
         },
         "aspectGrants": [
           {
@@ -383,7 +392,12 @@
       "action": {
         "description": "Any 1: move an enemy into the Near range band. This can set up Concentrated Fire.",
         "cost": {
-          "successes": 1
+          "slots": [
+            {
+              "color": "any",
+              "accepts": "success"
+            }
+          ]
         },
         "aspectGrants": [
           {
@@ -406,7 +420,7 @@
     },
     {
       "id": "intercept",
-      "name": "Witchfire Interdiction",
+      "name": "Desperate Invocation",
       "kind": "tactic_action",
       "provenance": "shared",
       "tactic": {
@@ -416,12 +430,24 @@
         },
         "addDice": {
           "brown": 1
+        },
+        "doubling": {
+          "when": "failure"
         }
       },
       "action": {
-        "description": "Any 2: deal 4 damage to an enemy. Weave 1 + Dread 1: deal 4 MORE.",
+        "description": "Two FLEX slots: each takes one successful die OR two failed dice. Tactic doubles all failed dice.",
         "cost": {
-          "successes": 2
+          "slots": [
+            {
+              "color": "any",
+              "accepts": "flexible"
+            },
+            {
+              "color": "any",
+              "accepts": "flexible"
+            }
+          ]
         },
         "aspectGrants": [
           {
@@ -448,7 +474,7 @@
             "weave": 1,
             "dread": 1
           },
-          "description": "The witchfire doubles",
+          "description": "The invocation surges",
           "mode": "append",
           "effects": [
             {
@@ -478,7 +504,12 @@
       "action": {
         "description": "Any 1: delay the Cracking Seal by two turns.",
         "cost": {
-          "successes": 1
+          "slots": [
+            {
+              "color": "any",
+              "accepts": "success"
+            }
+          ]
         },
         "aspectGrants": [
           {
@@ -523,10 +554,12 @@
       "action": {
         "description": "Blue 1: secure three clues, with Insight to power investigation-themed Spirit combinations.",
         "cost": {
-          "successes": 0,
-          "colors": {
-            "blue": 1
-          }
+          "slots": [
+            {
+              "color": "blue",
+              "accepts": "success"
+            }
+          ]
         },
         "aspectGrants": [
           {
