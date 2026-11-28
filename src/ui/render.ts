@@ -15,7 +15,7 @@ export const costStr=(cost:ActionCost|undefined):string=>{
  if(!cost?.slots.length)return 'Free';
  const groups=new Map<string,number>();
  for(const slot of cost.slots){const key=slotShort(slot);groups.set(key,(groups.get(key)??0)+1);}
- return [...groups].map(([key,n])=>`${key}${n>1?' ×'+n:''}`).join(' + ');
+ return [...groups].map(([key,n])=>n===1?key:(['R','B','G','Y','BR','BASIC'].includes(key)?key+n:key+' ×'+n)).join(' + ');
 };
 export function condStr(c:Condition):string{
   switch(c.kind){case 'always':return 'Always';case 'enemy_count_at_least':return `At least ${c.count} enemies`;case 'approach_grants_aspect':return `Approach grants ≥${c.amount} ${c.aspectId}`;case 'world_card_present':return `${c.worldId} present`;case 'world_counter_at_least':return `${c.worldId}: ≥${c.amount} ${c.counter}`;case 'all':return c.conditions.map(condStr).join(' AND ');case 'any':return c.conditions.map(condStr).join(' OR ');case 'not':return `NOT (${condStr(c.condition)})`}
@@ -111,7 +111,7 @@ function tacticCard(c:CardDefinition,s:GameState,selected:string|null,staged:Die
  const paid=committed?.paymentIds.map(id=>s.dice.find(d=>d.id===id)).filter((d):d is Die=>!!d)??[];
  return `<article class="hand-card tactic-hand ${committed?'is-committed':''} ${committed?.status==='resolved'?'is-resolved':''} ${committed?.status==='skipped'?'is-skipped':''} ${active?'prepared':''} ${available?'drop-target':''}" ${available?`data-drop-action="${esc(c.id)}"`:''}>
  ${ready?`<span class="face-kicker">TACTIC · PRE-ROLL</span><h4>${esc(c.name)}</h4><p>${esc(condStr(c.tactic!.condition))}</p><div class="tactic-dice">+ ${esc(diceStr(c.tactic?.addDice))}</div>
- ${c.tactic?.doubling?`<div class="tactic-double">⛓ DOUBLES ${esc(c.tactic.doubling.when==='exact'?String(c.tactic.doubling.value):c.tactic.doubling.when.toUpperCase())}${c.tactic.doubling.colors?.length?' · '+esc(c.tactic.doubling.colors.join(', ')):''}</div>`:''}
+ ${c.tactic?.doubling?`<div class="tactic-double">⛓ DOUBLES ${esc(c.tactic.doubling.when==='exact'?String(c.tactic.doubling.value)+'s':c.tactic.doubling.when==='failure'?'ALL FAILED DICE':c.tactic.doubling.when==='success'?'ALL SUCCESSFUL DICE':'ALL DICE')}${c.tactic.doubling.colors?.length?' · '+esc(c.tactic.doubling.colors.join(', ')):''}</div>`:''}
  <div class="face-lock">FLIPS INTO ACTION</div>`:
  `<span class="face-kicker">${executing?(committed?.status==='pending'?'READY TO EXECUTE':committed?.status==='resolved'?'RESOLVED':committed?.status==='skipped'?'SKIPPED':'NOT BOUGHT'):committed?'PAID · ASPECTS ACTIVE':'ACTION · BUY PHASE'}</span>
  <h4>${esc(c.name)}</h4><p>${esc(c.action?.description)}</p>

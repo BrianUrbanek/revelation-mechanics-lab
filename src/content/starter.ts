@@ -53,8 +53,8 @@ export const starter:Workspace={
    effects:[{op:'apply_status',status:'suppressed',target:'enemy'}],lifecycle:'discard_on_use'
   }),
   tactic('cover',"Raven's Advance",{kind:'world_card_present',worldId:'evidence'},{green:1},{
-   description:'Any 1: move an enemy into the Near range band. This can set up Concentrated Fire.',
-   cost:{slots:slots(['any','success'])},aspectGrants:grants(['wrath',1]),target:'enemy',tags:['position'],
+   description:'OPEN Any: move one enemy into Near. Even a failed die can pay, if its linked group fits.',
+   cost:{slots:slots(['any','any'])},aspectGrants:grants(['wrath',1]),target:'enemy',tags:['position'],
    effects:[{op:'move_enemy_band',to:'near'}],lifecycle:'discard_on_use'
   }),
   tactic('intercept','Desperate Invocation',{kind:'enemy_count_at_least',count:1},{brown:1},{

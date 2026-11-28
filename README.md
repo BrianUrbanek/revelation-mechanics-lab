@@ -12,7 +12,7 @@ An intentionally lightweight, playable **Revelation** design lab, published as a
 - **Three payment slot modes:** STANDARD takes one successful die (7–10); FLEX takes one successful die **or two failed dice** (1–6); OPEN takes any die. A linked group must pay, reroll, recolor, or bank **together**, including when a pair covers two slots of different compatible colors.
 - **No abstract success counters:** R2 means two Red STANDARD slots. A Red 10 linked pair fills both. A pair of linked Red 3s can fill a single Red FLEX slot, but not a Red STANDARD slot.
 - Drag a doubled result as **one visual object**: first die shows the value, second face stays unnumbered, and a small chain connects them. Both count as dice showing that value in authored effects.
-- **Mara test content:** Concentrated Fire remains R2 and keeps its Wrath/Dread range-sweep bonus. Its pre-roll Tactic doubles 9s. Desperate Invocation offers two FLEX slots and a Tactic that doubles failed dice. Hold Fast banks a whole die group between turns.
+- **Mara test content:** Concentrated Fire remains R2 and keeps its Wrath/Dread range-sweep bonus. Its pre-roll Tactic doubles 9s. Desperate Invocation offers two FLEX slots and a Tactic that doubles failed dice. Raven's Advance uses an OPEN slot. Hold Fast banks a whole die group between turns.
 - **Aspects stay independent of dice.** Only the chosen Approach and paid Actions contribute them. All Action payments still happen before target selection and effect execution. Intentionally skipped Actions retain their Aspects.
 
 ## Play online

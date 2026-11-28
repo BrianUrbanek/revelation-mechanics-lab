@@ -33,7 +33,7 @@ Hold Fast (reverse Operation on Guarded) banks one entire free die group at most
 ## Current playable examples
 - **Concentrated Fire**: `R2` (two Red STANDARD slots) — one Red 10 pair suffices. Five damage single-target; Wrath 2 + Dread 1 replaces with 5 to everyone in the enemy's current range band.
 - **Desperate Invocation**: two Any FLEX slots. Four failures can fill both; two linked failed pairs also fill both. One success fills one FLEX slot. Its Tactic doubles all failed dice on the turn's initial roll and post-roll rerolls while triggered.
-- **Raven's Advance**: one Any STANDARD slot, preserved to make the movement-vs-AoE ordering puzzle visible.
+- **Raven's Advance**: one Any OPEN slot. Any failed or successful die may pay, provided its entire linked group fits the cost. This deliberately demonstrates unconditional payment.
 - The rules engine/editor support OPEN slots, which can be authored for any Action.
 
 ## Not changed

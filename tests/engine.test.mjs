@@ -118,6 +118,16 @@ test('Auto-pay picks complete linked groups and can use double failed dice for F
  assert.equal(checkPayment(flex.map(id=>s.dice.find(d=>d.id===id)),starter.cards.find(c=>c.id==='intercept').action.cost,s.dice),null);
  assert.equal(new Set(flex).size,flex.length);
 });
+test('The equipped starter hand demonstrates STANDARD, FLEX and OPEN without redefining Aspects',()=>{
+ const standard=starter.cards.find(c=>c.id==='momentum').action.cost.slots;
+ const flex=starter.cards.find(c=>c.id==='intercept').action.cost.slots;
+ const open=starter.cards.find(c=>c.id==='cover').action.cost.slots;
+ assert.deepEqual(standard.map(s=>s.accepts),['success','success']);
+ assert.deepEqual(flex.map(s=>s.accepts),['flexible','flexible']);
+ assert.deepEqual(open.map(s=>s.accepts),['any']);
+ assert.equal(checkPayment([d('d1','blue',2)],{slots:open}),null);
+ assert.deepEqual(starter.cards.find(c=>c.id==='cover').action.aspectGrants,[{aspectId:'wrath',amount:1}]);
+});
 test('Action allocation is transactional and physically indivisible; unpay restores both bodies',()=>{
  let s=assign(setup(),d('d1','red',10,'d1',0),d('d2','red',10,'d1',1),d('d3','brown',4,'d3',0),d('d4','brown',4,'d3',1));
  const prior=structuredClone(s);
