@@ -1,6 +1,6 @@
 import type {CardDefinition,Command,Event,GameState,Transition,Workspace,Effect} from '../domain/types.js';
 import {normalizeSeed} from './rng.js';
-import {appendDice,planPaymentCost,checkPayment,rollDice,successValue} from './rules/dice.js';
+import {appendDice,planPaymentCost,checkPayment,rollDice,groupMembers,wholeGroups,isSuccessful} from './rules/dice.js';
 import {operationError,applyOperation} from './rules/operations.js';
 import {makeSnapshot,evaluateCondition} from './rules/conditions.js';
 import {contributions,totals,matchesThreshold} from './rules/aspects.js';
@@ -52,7 +52,8 @@ export function dispatch(before:GameState,cmd:Command,w:Workspace):Transition{
    for(const inst of s.cards){if(inst.zone!=='available')continue;
     const c=w.cards.find(x=>x.id===inst.defId);if(c?.kind!=='tactic_action'||!c.tactic)continue;
     const r=evaluateCondition(c.tactic.condition,snapshot);
-    s.tactics.push({cardId:c.id,passed:r.passed,explanation:r.why,addDice:r.passed?{...c.tactic.addDice}:{}});
+    const trigger={cardId:c.id,passed:r.passed,explanation:r.why,addDice:r.passed?{...c.tactic.addDice}:{},...(r.passed&&c.tactic.doubling?{doubling:c.tactic.doubling}:{})};
+    s.tactics.push(trigger);
     emit('TACTIC',`${c.name} ${r.passed?'TRIGGERED':'missed'} · ${r.why}`,c.id);
     if(r.passed)appendDice(s,c.tactic.addDice,`Tactic: ${c.name}`);
    }
@@ -60,8 +61,14 @@ export function dispatch(before:GameState,cmd:Command,w:Workspace):Transition{
   }
   case 'ROLL_POOL':{
    if(s.phase!=='pool_ready')return error('Pool not assembled');
+   // Banked dice return unchanged. They are not rerolled or re-doubled.
+   for(const d of s.dice.filter(x=>x.zone==='Stored')){d.zone='Pool';d.originTurn=s.turn;}
    rollDice(s);s.phase='actions';
-   for(const d of s.dice)emit('ROLL',`${d.id} · ${d.color} rolled ${d.value} (${successValue(d.value)} successes)`,d.source,{id:d.id,value:d.value});
+   for(const group of wholeGroups(s.dice.filter(x=>x.zone==='Pool'))){
+    const root=group[0]!;
+    emit('ROLL',`${root.id} · ${root.color} ${root.value} → ${group.length} playable ${group.length===1?'die':'linked dice'}`,root.source,{id:root.id,value:root.value,count:group.length,linkGroup:root.linkGroup});
+    if(group.length>1)emit('DOUBLE',`${group.map(x=>x.id).join(' + ')} move together, each ${root.color} ${root.value}`,root.id);
+   }
    emit('ASPECTS',`Current Aspect foundation: ${JSON.stringify(totals(contributions(s,w)))}`);break;
   }
   case 'USE_OPERATION':{
@@ -78,7 +85,8 @@ export function dispatch(before:GameState,cmd:Command,w:Workspace):Transition{
    if(new Set(cmd.paymentIds).size!==cmd.paymentIds.length)return error('Repeated die in payment');
    const dice=cmd.paymentIds.map(id=>s.dice.find(d=>d.id===id));
    if(dice.some(d=>!d||d.zone!=='Pool'))return error('Payments require free dice in pool');
-   const issue=checkPayment(dice as NonNullable<typeof dice[number]>[],card.action.cost);if(issue)return error(issue);
+   for(const d of dice)if(d&&groupMembers(s,d).some(x=>!cmd.paymentIds.includes(x.id)))return error('A linked group must be paid together');
+   const issue=checkPayment(dice as NonNullable<typeof dice[number]>[],card.action.cost,s.dice);if(issue)return error(issue);
    for(const d of dice)if(d)d.zone='On Card';
    s.committedActions.push({cardId:card.id,paymentIds:[...cmd.paymentIds],status:'pending'});
    emit('ALLOCATION',`${card.name}: allocated ${cmd.paymentIds.join(', ')||'free'} · +${card.action.aspectGrants.map(g=>g.amount+' '+g.aspectId).join(', ')||'no'} Aspects`,card.id);
@@ -155,7 +163,9 @@ export function dispatch(before:GameState,cmd:Command,w:Workspace):Transition{
  return{ok:true,state:s};
 }
 function resetTurn(s:GameState,emit:(type:string,message:string,source?:string)=>void):void{
- const past=s.turn;s.turn++;s.phase='ready';s.selectedApproachId=null;s.dice=[];s.tactics=[];s.committedActions=[];
+ const past=s.turn;s.turn++;s.phase='ready';s.selectedApproachId=null;
+ // The only dice that survive the turn boundary are entire banked groups.
+ s.dice=s.dice.filter(d=>d.zone==='Stored');s.tactics=[];s.committedActions=[];
  s.activatedInnates=[];s.actionsPlayed=0;s.operationsUsed={};s.player.defense=0;
  for(const ci of s.cards)ci.usedThisTurn=false;
  emit('TURN_END',`Turn ${past} complete.`);
