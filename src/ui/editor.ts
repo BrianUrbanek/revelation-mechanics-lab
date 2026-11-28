@@ -33,7 +33,7 @@ export function renderEditor(w:Workspace,cardId:string|null):string{
       <div class="field-pair"><label class="field-label">DOUBLE ROLLED DICE <small>Optional triggered Tactic modifier</small><select id="edit-doubling-when">${['none','failure','success','exact','any'].map(x=>option(x,c.tactic?.doubling?.when??'none')).join('')}</select></label>
       <label class="field-label">EXACT ROLL (IF EXACT)<input id="edit-doubling-value" type="number" min="1" max="10" value="${c.tactic?.doubling?.value??9}"/></label></div>
       <label class="field-label">DOUBLING COLOR FILTER <small>Empty = all colors</small><input id="edit-doubling-colors" value="${esc(c.tactic?.doubling?.colors?.join(', ')??'')}" placeholder="red, blue"/></label>
-      ${editMarker}`}
+      <p class="micro">Current predicate: ${esc(condStr(c.tactic!.condition))}</p>`}
     <div class="divider-line"></div><div class="subheading">${op?'Operation face':'Action face'} <span class="micro">TURN ALLOCATION / EXECUTION</span></div>
     ${op?`<label class="field-label">OPERATION DESCRIPTION<textarea id="edit-operation-desc" rows="2">${esc(op.description)}</textarea></label>
       <div class="field-pair"><label class="field-label">PRIMITIVE<select id="edit-operation-kind">${option('reroll',op.kind,'Reroll in place')}${option('recolor_reroll',op.kind,'Change color and reroll')}${option('bank',op.kind,'Bank linked group for next turn')}</select></label>
