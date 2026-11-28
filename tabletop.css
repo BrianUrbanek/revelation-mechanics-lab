@@ -371,3 +371,27 @@
 @media(max-width:650px){
   .action-drawer{top:90px;right:8px;width:min(340px,calc(100vw - 16px));max-height:min(300px,calc(100dvh - 108px))}
 }
+
+/* v0.5 — whole-turn purchase/commit/execute, Aspect preview and stronger Actions. */
+.action-aspect-grants{margin:4px 0;color:#eac589;font-size:10px;font-weight:800;line-height:1.25}
+.tabletop-hand.action-phase .hand-card{min-height:195px;height:195px}
+.tabletop-hand.action-phase .hand-card.is-committed{border-color:#c2a469;background:linear-gradient(155deg,#443b2eea,#162432f0 77%),url('./assets/revelation/cards/parchment.jpg') center/cover}
+.tabletop-hand.action-phase .hand-card.is-resolved{opacity:.53}
+.tabletop-hand.action-phase .hand-card.is-skipped{opacity:.62;filter:saturate(.65)}
+.tabletop-hand.action-phase .hand-card h4{font-size:13px;margin:3px 0}
+.tabletop-hand.action-phase .hand-card p{-webkit-line-clamp:3;margin:1px 0 4px}
+.tabletop-hand.action-phase .staged-dice{max-height:36px;overflow:auto}
+.commitment-summary{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 2px;padding:6px 10px;border:1px solid #8a765a;background:#282a2a;border-radius:6px;font-size:10px}
+.commitment-summary strong{font-size:9px;letter-spacing:.1em;color:#f3cc91;white-space:nowrap}
+.commitment-summary span{color:#d3dee0;flex:1;min-width:110px}
+.commitment-summary small{color:#e3c094;font-size:10px;white-space:nowrap}
+.drawer-rule{font-size:11px;color:#becbce;line-height:1.4;margin:2px 0 6px}
+.drawer-rule b{color:#edd3a0}
+.drawer-bonus{font-size:11px;padding:8px;background:#2f2b2d;color:#bcb4a6;border:1px solid #635948;border-radius:4px}
+.drawer-bonus.lit{border-color:#d6a55c;color:#ffe2a7;background:#443527}
+.drawer-bonus small{font-size:9px;color:#bcbdc2}
+.payment-validation{color:#dcb3a5;font-size:10px}
+.action-drawer{max-height:min(400px,calc(100dvh - 130px));width:min(355px,calc(100vw - 24px));}
+.action-drawer .payment-validation{margin-top:4px}
+.action-drawer .payment-live>.quiet{padding:7px}
+@media(min-width:1121px) and (max-height:980px){.tabletop-hand.action-phase .hand-card{height:194px;min-height:194px}}
